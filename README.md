@@ -20,12 +20,13 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-Workflow `release.yml` membuat **2 GitHub Release** per versi:
+Workflow `release.yml` membuat **satu GitHub Release per versi** (tag
+`v1.0.0`) yang berisi kedua varian APK:
 
-| Rilis | Tag | Isi |
-|---|---|---|
-| Publik (utama) | `v1.0.0` | `CHFPlayer_1.0.0_release_universal.apk` — signed bila secret signing dikonfigurasi |
-| Debug (prerelease) | `v1.0.0-debug` | `CHFPlayer_1.0.0_debug_universal.apk` |
+| Varian | File |
+|---|---|
+| Release (publik) | `CHFPlayer_1.0.0_release_universal.apk` — signed bila secret signing dikonfigurasi |
+| Debug (uji coba) | `CHFPlayer_1.0.0_debug_universal.apk` |
 
 Format nama: `<Aplikasi>_<versi>_<debug|release>_<arch>.apk`. `<arch>` selalu
 **universal** karena tidak ada ABI split — satu APK berisi native lib

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generate GitHub Release notes (public + debug) with a grouped changelog.
+"""Generate the GitHub Release notes (single release, both APK variants).
 
-Reads VERSION, TAG, DEBUG_TAG, SIGNING_CONFIGURED, GITHUB_REPOSITORY and
+Reads VERSION, TAG, SIGNING_CONFIGURED, GITHUB_REPOSITORY and
 GITHUB_SERVER_URL from the environment, reads dist/SHA256SUMS.txt and the
-dist/*.apk assets, and writes notes-release.md and notes-debug.md.
+dist/*.apk assets, and writes notes-release.md.
 
 Changelog entries come from `git log` since the previous vX.Y.Z tag and are
 grouped by conventional-commit-style prefixes (feat/fix/docs/ci/build/...).
@@ -34,8 +34,6 @@ class ReleaseContext:
     version: str
     release_apk: str
     debug_apk: str
-    release_url: str
-    debug_url: str
     hashes: Mapping[str, str]
     changelog: str
     compare_url: str
@@ -125,7 +123,7 @@ def build_changelog(groups: dict[str, list[str]], version: str) -> str:
     return "\n".join(parts)
 
 
-def build_context(version: str, tag: str, debug_tag: str) -> ReleaseContext:
+def build_context(version: str, tag: str) -> ReleaseContext:
     """Assemble every value needed to render the release notes."""
     repo = os.environ["GITHUB_REPOSITORY"]
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
@@ -149,8 +147,6 @@ def build_context(version: str, tag: str, debug_tag: str) -> ReleaseContext:
         version=version,
         release_apk=release_apk,
         debug_apk=debug_apk,
-        release_url=f"{server}/{repo}/releases/tag/{tag}",
-        debug_url=f"{server}/{repo}/releases/tag/{debug_tag}",
         hashes=load_hashes(),
         changelog=changelog,
         compare_url=compare_url,
@@ -159,7 +155,7 @@ def build_context(version: str, tag: str, debug_tag: str) -> ReleaseContext:
 
 
 def render_release_notes(ctx: ReleaseContext) -> str:
-    """Render the public (latest) release notes markdown."""
+    """Render the single release page markdown (both APK variants)."""
     return f"""# CHF Player v{ctx.version}
 
 Aplikasi streaming Android untuk katalog frameXTV — Android 10–17.
@@ -170,8 +166,6 @@ Aplikasi streaming Android untuk katalog frameXTV — Android 10–17.
 |---|---|---|---|
 | **Release (publik)** | `{ctx.release_apk}` | {size_mb(ctx.release_apk_path)} | `{ctx.hashes.get(ctx.release_apk, '-')}` |
 | Debug (uji coba) | `{ctx.debug_apk}` | {size_mb(ctx.debug_apk_path)} | `{ctx.hashes.get(ctx.debug_apk, '-')}` |
-
-👉 Halaman rilis debug: {ctx.debug_url}
 
 ## 📝 Changelog
 
@@ -187,38 +181,10 @@ Aplikasi streaming Android untuk katalog frameXTV — Android 10–17.
 """
 
 
-def render_debug_notes(ctx: ReleaseContext) -> str:
-    """Render the debug (prerelease) release notes markdown."""
-    return f"""# CHF Player v{ctx.version} (Debug)
-
-Build debug untuk pengujian — logging aktif, tidak dioptimalkan.
-
-## 📥 Unduh
-
-| Varian | File | Ukuran | SHA-256 |
-|---|---|---|---|
-| **Debug (uji coba)** | `{ctx.debug_apk}` | {size_mb(ctx.debug_apk_path)} | `{ctx.hashes.get(ctx.debug_apk, '-')}` |
-| Release (publik) | `{ctx.release_apk}` | {size_mb(ctx.release_apk_path)} | `{ctx.hashes.get(ctx.release_apk, '-')}` |
-
-👉 Halaman rilis publik: {ctx.release_url}
-
-## 📝 Changelog
-
-{ctx.changelog}
-## ℹ️ Catatan
-
-- Signature debug berbeda dari varian release — uninstall dulu sebelum berganti varian.
-- Arsitektur: **universal** (satu APK untuk semua perangkat Android 10–17).
-
-🔗 **Full Changelog:** {ctx.compare_url}
-"""
-
-
 def main() -> None:
-    """Render both release notes files from the workflow environment."""
-    ctx = build_context(os.environ["VERSION"], os.environ["TAG"], os.environ["DEBUG_TAG"])
+    """Render the release notes file from the workflow environment."""
+    ctx = build_context(os.environ["VERSION"], os.environ["TAG"])
     Path("notes-release.md").write_text(render_release_notes(ctx), encoding="utf-8")
-    Path("notes-debug.md").write_text(render_debug_notes(ctx), encoding="utf-8")
     print("Release notes generated.")
 
 

@@ -4,10 +4,9 @@ name: Release
 #   git tag v1.0.0 && git push origin v1.0.0
 # atau manual lewat Actions > Release > Run workflow (isi nomor versi).
 #
-# Hasil per rilis:
-#   - GitHub Release publik:  CHF Player vX.Y.Z            (APK release, signed bila secret ada)
-#   - GitHub Release debug:   CHF Player vX.Y.Z (Debug)    (prerelease, APK debug)
-# Keduanya berisi changelog dari riwayat commit sejak tag sebelumnya.
+# Hasil per rilis: SATU GitHub Release (tag vX.Y.Z) berisi dua APK
+# (release + debug), SHA256SUMS.txt, dan changelog dari riwayat commit
+# sejak tag sebelumnya.
 
 "on":
   push:
@@ -79,7 +78,6 @@ jobs:
           {
             echo "VERSION=$VERSION"
             echo "TAG=v$VERSION"
-            echo "DEBUG_TAG=v$VERSION-debug"
             echo "VERSION_CODE=$VERSION_CODE"
           } >> "$GITHUB_ENV"
           echo "Version $VERSION (code $VERSION_CODE, tag v$VERSION)"
@@ -130,31 +128,20 @@ jobs:
       - name: Generate release notes with changelog
         run: python3 .github/scripts/generate_release_notes.py
 
-      - name: Publish GitHub Releases (public + debug)
+      - name: Publish GitHub Release (both APK variants)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          publish_release() {
-            local tag="$1"; local title="$2"; local notes="$3"; local pre="$4"; shift 4
-            if gh release view "$tag" >/dev/null 2>&1; then
-              gh release upload "$tag" "$@" --clobber
-              if [ -n "$pre" ]; then
-                gh release edit "$tag" --title "$title" --notes-file "$notes" --prerelease
-              else
-                gh release edit "$tag" --title "$title" --notes-file "$notes"
-              fi
-            else
-              if [ -n "$pre" ]; then
-                gh release create "$tag" "$@" --title "$title" --notes-file "$notes" --target "$GITHUB_SHA" --prerelease
-              else
-                gh release create "$tag" "$@" --title "$title" --notes-file "$notes" --target "$GITHUB_SHA"
-              fi
-            fi
-          }
-          publish_release "$TAG" "CHF Player $TAG" "notes-release.md" "" \
-            "dist/CHFPlayer_${VERSION}_release_universal.apk" "dist/SHA256SUMS.txt"
-          publish_release "$DEBUG_TAG" "CHF Player $TAG (Debug)" "notes-debug.md" "prerelease" \
-            "dist/CHFPlayer_${VERSION}_debug_universal.apk" "dist/SHA256SUMS.txt"
-          echo "Published:" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Public: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Debug:  ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${DEBUG_TAG}" >> "$GITHUB_STEP_SUMMARY"
+          ASSETS=(
+            "dist/CHFPlayer_${VERSION}_release_universal.apk"
+            "dist/CHFPlayer_${VERSION}_debug_universal.apk"
+            "dist/SHA256SUMS.txt"
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --title "CHF Player $TAG" --notes-file "notes-release.md"
+          else
+            gh release create "$TAG" "${ASSETS[@]}" \
+              --title "CHF Player $TAG" --notes-file "notes-release.md" --target "$GITHUB_SHA"
+          fi
+          echo "Published: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
