@@ -141,7 +141,7 @@ private fun HistoryRow(
 ) {
     val dateText =
         remember(entry.updatedAt) {
-            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")).format(Date(entry.updatedAt))
+            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID")).format(Date(entry.updatedAt))
         }
     Row(
         Modifier

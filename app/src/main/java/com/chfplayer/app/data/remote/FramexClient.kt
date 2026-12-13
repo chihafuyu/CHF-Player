@@ -97,9 +97,9 @@ class FramexClient {
                 .get()
                 .build()
         http.newCall(request).execute().use { response ->
-            val body = response.body?.string()
+            val body = response.body.string()
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $path")
-            if (body.isNullOrBlank()) throw IOException("Empty response for $path")
+            if (body.isBlank()) throw IOException("Empty response for $path")
             return decode(body)
         }
     }

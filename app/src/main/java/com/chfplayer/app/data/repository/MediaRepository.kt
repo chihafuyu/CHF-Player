@@ -316,32 +316,15 @@ fun runtimeText(minutes: Int?): String? {
 }
 
 private fun DetailsDto.toDetailUi(item: MediaUi): DetailUi {
-    val mappedSeasons =
+    val allSeasons =
         seasons
             .orEmpty()
             .mapNotNull { s ->
                 val number = s.season_number ?: s.number ?: return@mapNotNull null
                 val count = s.episode_count ?: s.episodeCount ?: 0
                 if (count <= 0) null else SeasonUi(number, s.name ?: "Season $number", count)
-            }.filter { it.number > 0 }
-    val finalSeasons =
-        if (mappedSeasons.isEmpty()) {
-            seasons.orEmpty().mapNotNull { s ->
-                val number = s.season_number ?: s.number ?: return@mapNotNull null
-                val count = s.episode_count ?: s.episodeCount ?: 0
-                if (count <= 0) null else SeasonUi(number, s.name ?: "Season $number", count)
             }
-            mappedSeasons.ifEmpty {
-                seasons.orEmpty().mapNotNull { s ->
-                    val number = s.season_number ?: s.number ?: return@mapNotNull null
-                    val count = s.episode_count ?: s.episodeCount ?: 0
-                    if (count <= 0) null else SeasonUi(number, s.name ?: "Season $number", count)
-                }
-            }
-        } else {
-            mappedSeasons
-        }
-    val seasonsFinal = if (finalSeasons.isEmpty()) mappedSeasons else finalSeasons
+    val seasonsFinal = allSeasons.filter { it.number > 0 }.ifEmpty { allSeasons }
     val similar = (similar ?: recommendations).orEmpty().mapNotNull { it.toUi(item.type) }
     return DetailUi(
         title = title ?: item.title,
