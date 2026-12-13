@@ -11,7 +11,9 @@ streaming HLS dengan ganti server, subtitle multi-bahasa, PiP, riwayat tontonan
 
 ### Lewat GitHub Releases (resmi)
 
-Push tag versi — atau jalankan workflow **Release** manual dari tab Actions:
+Push tag versi — atau jalankan workflow **Release** manual dari tab Actions
+(kolom versi boleh dikosongkan: otomatis dihitung dari commit sejak tag
+terakhir dengan aturan yang sama seperti semantic-release):
 
 ```bash
 git tag v1.0.0

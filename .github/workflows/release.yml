@@ -16,8 +16,9 @@ name: Release
   workflow_dispatch:
     inputs:
       version:
-        description: "Nomor versi rilis tanpa huruf v, contoh: 1.0.0"
-        required: true
+        description: "Nomor versi (kosongkan = otomatis dari commit), contoh: 1.0.0"
+        required: false
+        default: ""
         type: string
 
 permissions:
@@ -57,9 +58,12 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [ -n "$INPUT_VERSION" ]; then
-            VERSION="$INPUT_VERSION"
-          else
+            VERSION="${INPUT_VERSION#v}"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION=$(python3 .github/scripts/calculate_next_version.py)
+            echo "Input versi kosong — dihitung otomatis dari commit: $VERSION"
           fi
           if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::Format versi tidak valid: '$VERSION' (harus x.y.z, contoh 1.0.0)"
