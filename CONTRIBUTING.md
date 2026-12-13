@@ -30,8 +30,9 @@ fix(search): paging berhenti di halaman terakhir
 | `docs:`, `chore:`, `ci:`, `style:`, `test:`, `refactor:`, `build:` | tidak rilis | hanya perubahan non-fungsional |
 
 Alur: push commit konvensional ke `main` → semantic-release membuat tag
-`vX.Y.Z` + GitHub Release → workflow APK mengisi `release` + `debug` APK
-dengan changelog. Rilis manual lewat tag juga tetap bisa (lihat README).
+`vX.Y.Z` + GitHub Release (shell). APK hanya dibangun saat workflow
+**Release** dijalankan manual dari tab Actions (lihat README) — push ke
+`main`/`dev` tidak pernah membangun aplikasi.
 
 ## Pedoman kontribusi
 

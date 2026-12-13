@@ -1,8 +1,8 @@
 name: CI
 
+# Push ke main/dev tidak menjalankan workflow ini sama sekali.
+# APK hanya dibangun oleh workflow Release saat dijalankan manual.
 "on":
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Unit tests + assembleDebug
+    name: Lint + unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -53,7 +53,7 @@ jobs:
       - name: Lint Kotlin (ktlint)
         run: ./gradlew ktlintCheck --stacktrace --no-daemon
 
-      # APK hanya dibuat untuk verifikasi build di CI (tidak disimpan sebagai artifact).
-      # Distribusi APK dilakukan lewat GitHub Releases — lihat release.yml.
-      - name: Run unit tests and build check (debug)
-        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace --no-daemon
+      # Catatan: workflow CI ini tidak pernah merakit APK. Build aplikasi
+      # hanya dilakukan workflow Release saat dijalankan manual.
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace --no-daemon

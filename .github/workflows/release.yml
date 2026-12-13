@@ -1,17 +1,15 @@
 name: Release
 
-# Rilis dibuat dari tag versi, contoh: v1.0.0
-#   git tag v1.0.0 && git push origin v1.0.0
-# atau manual lewat Actions > Release > Run workflow (isi nomor versi).
+# Workflow ini SATU-SATUNYA yang membangun APK, dan hanya jalan manual
+# lewat Actions > Release > Run workflow (workflow_dispatch).
+# Push (ke main/dev/tag) tidak pernah membangun aplikasi.
+# Versi boleh dikosongkan (otomatis dari commit) atau diisi manual.
 #
 # Hasil per rilis: SATU GitHub Release (tag vX.Y.Z) berisi dua APK
 # (release + debug), SHA256SUMS.txt, dan changelog dari riwayat commit
 # sejak tag sebelumnya.
 
 "on":
-  push:
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
     inputs:
       version:

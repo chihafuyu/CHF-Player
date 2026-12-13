@@ -1,5 +1,6 @@
 package com.chfplayer.app.ui.detail
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -57,6 +59,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.chfplayer.app.R
 import com.chfplayer.app.data.local.FavoriteEntry
 import com.chfplayer.app.data.local.HistoryEntry
 import com.chfplayer.app.data.local.LocalStore
@@ -89,7 +92,8 @@ class DetailViewModel(
         ) : UiState
 
         data class Error(
-            val message: String,
+            @StringRes val messageRes: Int,
+            val args: List<Any> = emptyList(),
         ) : UiState
     }
 
@@ -112,7 +116,7 @@ class DetailViewModel(
                         .firstOrNull { it.id == item.id && it.type == item.type }
                 _state.value = UiState.Success(detail, fav, resume)
             } catch (e: Exception) {
-                _state.value = UiState.Error("Gagal memuat detail. (${e.message ?: "error"})")
+                _state.value = UiState.Error(R.string.detail_error, listOf(e.message ?: "error"))
             }
         }
     }
@@ -178,8 +182,12 @@ fun DetailScreen(
     val vm: DetailViewModel = viewModel(factory = DetailViewModel.factory(containerRepo, containerStore, id, type))
     val state by vm.state.collectAsState()
     when (val s = state) {
-        is DetailViewModel.UiState.Loading -> LoadingState(message = "Memuat detail…")
-        is DetailViewModel.UiState.Error -> ErrorState(message = s.message, onRetry = { vm.load() })
+        is DetailViewModel.UiState.Loading -> LoadingState(message = stringResource(R.string.detail_loading))
+        is DetailViewModel.UiState.Error ->
+            ErrorState(
+                message = stringResource(s.messageRes, *s.args.toTypedArray()),
+                onRetry = { vm.load() },
+            )
         is DetailViewModel.UiState.Success ->
             DetailContent(
                 success = s,
@@ -250,7 +258,7 @@ private fun DetailContent(
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.5f)),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back), tint = Color.White)
             }
         }
 
@@ -307,9 +315,9 @@ private fun DetailContent(
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
                     val label =
                         when {
-                            success.resume != null && season == null -> "Lanjutkan"
-                            season != null -> "Putar S${season.number} E$selectedEpisode"
-                            else -> "Putar Sekarang"
+                            success.resume != null && season == null -> stringResource(R.string.play_resume)
+                            season != null -> stringResource(R.string.play_episode, season.number, selectedEpisode)
+                            else -> stringResource(R.string.play_now)
                         }
                     Text(label)
                 }
@@ -318,15 +326,24 @@ private fun DetailContent(
                         if (success.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = null,
                     )
-                    Text("Favorit")
+                    Text(stringResource(R.string.favorite))
                 }
             }
 
             success.resume?.let { resume ->
-                val seasonLabel = if (resume.season > 0) "Season ${resume.season} " else ""
-                val episodeLabel = if (resume.episode > 0) "Episode ${resume.episode}" else ""
+                val watchedPart =
+                    buildString {
+                        if (resume.season > 0) append("S${resume.season} ")
+                        if (resume.episode > 0) append("E${resume.episode}")
+                    }.trim()
+                val percent = (resume.progressFraction * 100).toInt()
                 Text(
-                    text = "Terakhir ditonton: $seasonLabel$episodeLabel (${(resume.progressFraction * 100).toInt()}%)",
+                    text =
+                        if (watchedPart.isEmpty()) {
+                            stringResource(R.string.resume_banner_percent, percent)
+                        } else {
+                            stringResource(R.string.resume_banner, watchedPart, percent)
+                        },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier =
@@ -346,7 +363,7 @@ private fun DetailContent(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = if (expanded) "Tutup" else "Selengkapnya",
+                        text = if (expanded) stringResource(R.string.overview_less) else stringResource(R.string.overview_more),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                         modifier =
@@ -358,7 +375,7 @@ private fun DetailContent(
             }
 
             if (season != null) {
-                Text("Pilih Episode", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.pick_episode), style = MaterialTheme.typography.titleMedium)
                 if (detail.seasons.size > 1) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(detail.seasons.withIndex().toList(), key = { it.value.number }) { (index, s) ->
@@ -374,7 +391,7 @@ private fun DetailContent(
                     }
                 }
                 Text(
-                    "${season.title} • ${season.episodeCount} episode",
+                    stringResource(R.string.episodes_count, season.title, season.episodeCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -412,7 +429,7 @@ private fun DetailContent(
             }
 
             if (detail.cast.isNotEmpty()) {
-                Text("Pemeran", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.cast_title), style = MaterialTheme.typography.titleMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(detail.cast, key = { it.name + (it.character ?: "") }) { person ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp)) {
@@ -440,7 +457,7 @@ private fun DetailContent(
         }
 
         if (detail.similar.isNotEmpty()) {
-            SectionHeader("Rekomendasi Serupa")
+            SectionHeader(stringResource(R.string.similar_title))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),

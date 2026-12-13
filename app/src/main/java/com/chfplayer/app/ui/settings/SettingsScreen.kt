@@ -40,8 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.chfplayer.app.R
 import com.chfplayer.app.data.local.LocalStore
 import com.chfplayer.app.data.local.PlayerSettings
 import kotlinx.coroutines.launch
@@ -63,16 +65,15 @@ fun SettingsScreen(
             .padding(bottom = 24.dp),
     ) {
         Text(
-            "Pengaturan",
+            stringResource(R.string.nav_settings),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
         )
 
-        SectionTitle("Pemutaran")
+        SectionTitle(stringResource(R.string.settings_section_playback))
 
         Text(
-            "Bahasa subtitle yang otomatis dipilih saat video mulai. Jika server " +
-                "pertama tidak menyediakannya, aplikasi mencari di provider lain.",
+            stringResource(R.string.settings_subtitle_desc),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -80,9 +81,9 @@ fun SettingsScreen(
 
         val languages =
             listOf(
-                "id" to "Bahasa Indonesia",
-                "en" to "English",
-                "" to "Otomatis (ikuti server)",
+                "id" to stringResource(R.string.lang_indonesian),
+                "en" to stringResource(R.string.lang_english),
+                "" to stringResource(R.string.lang_auto),
             )
         languages.forEach { (value, label) ->
             Row(
@@ -111,10 +112,9 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Cari subtitle di server lain", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.settings_try_alternates_title), style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "Coba provider lain sampai subtitle pilihan ditemukan. Video mungkin " +
-                        "mulai sedikit lebih lama.",
+                    stringResource(R.string.settings_try_alternates_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -129,22 +129,22 @@ fun SettingsScreen(
 
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
-        SectionTitle("Data")
+        SectionTitle(stringResource(R.string.settings_section_data))
 
         DangerRow(
-            title = "Hapus riwayat tontonan",
-            subtitle = "Semua progres resume akan hilang.",
+            title = stringResource(R.string.settings_clear_history_title),
+            subtitle = stringResource(R.string.settings_clear_history_desc),
             onClick = { pendingClear = "history" },
         )
         DangerRow(
-            title = "Hapus favorit",
-            subtitle = "Semua judul favorit akan hilang.",
+            title = stringResource(R.string.settings_clear_favorites_title),
+            subtitle = stringResource(R.string.settings_clear_favorites_desc),
             onClick = { pendingClear = "favorites" },
         )
 
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
-        SectionTitle("Tentang")
+        SectionTitle(stringResource(R.string.settings_section_about))
 
         Row(
             Modifier
@@ -155,7 +155,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text("Tentang CHF Player", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.settings_about_row), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Icon(
                 Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
@@ -168,14 +168,12 @@ fun SettingsScreen(
         val isHistory = target == "history"
         AlertDialog(
             onDismissRequest = { pendingClear = null },
-            title = { Text(if (isHistory) "Hapus riwayat tontonan?" else "Hapus favorit?") },
+            title = { Text(stringResource(if (isHistory) R.string.dialog_clear_history_title else R.string.dialog_clear_favorites_title)) },
             text = {
                 Text(
-                    if (isHistory) {
-                        "Semua progres resume tontonan akan dihapus permanen dari perangkat ini."
-                    } else {
-                        "Semua judul favorit akan dihapus permanen dari perangkat ini."
-                    },
+                    stringResource(
+                        if (isHistory) R.string.dialog_clear_history_msg else R.string.dialog_clear_favorites_msg,
+                    ),
                 )
             },
             confirmButton = {
@@ -187,11 +185,11 @@ fun SettingsScreen(
                         pendingClear = null
                     },
                 ) {
-                    Text("Hapus", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingClear = null }) { Text("Batal") }
+                TextButton(onClick = { pendingClear = null }) { Text(stringResource(R.string.common_cancel)) }
             },
         )
     }
@@ -258,9 +256,9 @@ fun AboutScreen(onBack: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
             }
-            Text("Tentang", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.settings_section_about), style = MaterialTheme.typography.titleLarge)
         }
 
         Column(
@@ -284,29 +282,29 @@ fun AboutScreen(onBack: () -> Unit) {
                     modifier = Modifier.size(52.dp),
                 )
             }
-            Text("CHF Player", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Streaming untuk katalog frameXTV.\nAndroid 10–17 (API 29–37)",
+                stringResource(R.string.app_tagline),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
             Text(
-                "Versi $versionName",
+                stringResource(R.string.app_version, versionName),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
         }
 
-        AboutRow("Sumber data", "frameXTV API\ndengan metadata poster TMDB")
+        AboutRow(stringResource(R.string.about_source_label), stringResource(R.string.about_source_value))
         AboutRow(
-            "Atribusi TMDB",
-            "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+            stringResource(R.string.about_tmdb_label),
+            stringResource(R.string.about_tmdb_value),
         )
-        AboutRow("API pihak ketiga", "frameXTV — tidak berafiliasi")
+        AboutRow(stringResource(R.string.about_api_label), stringResource(R.string.about_api_value))
         AboutRow(
-            "API mirror",
-            "api.framextv.tech\n(failover: .fun / .xyz / .pro / .cc)",
+            stringResource(R.string.about_mirror_label),
+            stringResource(R.string.about_mirror_value),
         )
         Row(
             Modifier
@@ -316,9 +314,9 @@ fun AboutScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Lisensi", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.about_license_label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("GNU GPL v3", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.about_license_value), style = MaterialTheme.typography.bodyLarge)
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = null,
@@ -326,12 +324,10 @@ fun AboutScreen(onBack: () -> Unit) {
                 )
             }
         }
-        AboutRow("Pemutar", "Media3 ExoPlayer (HLS)")
+        AboutRow(stringResource(R.string.about_player_label), stringResource(R.string.about_player_value))
 
         Text(
-            "Proyek open-source komunitas untuk tujuan pembelajaran. Aplikasi ini " +
-                "tidak meng-hosting konten apa pun; video diputar dari API pihak ketiga. " +
-                "Tidak berafiliasi dengan frameXTV maupun TMDB — hormati hak cipta pemilik konten.",
+            stringResource(R.string.about_footer),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -342,25 +338,17 @@ fun AboutScreen(onBack: () -> Unit) {
     if (showLicense) {
         AlertDialog(
             onDismissRequest = { showLicense = false },
-            title = { Text("Lisensi GPL v3") },
+            title = { Text(stringResource(R.string.license_dialog_title)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "Program ini adalah perangkat lunak bebas: kamu dapat " +
-                            "mendistribusikan ulang dan/atau memodifikasinya di bawah " +
-                            "ketentuan GNU General Public License versi 3 yang diterbitkan " +
-                            "oleh Free Software Foundation.\n\n" +
-                            "Program ini didistribusikan dengan harapan dapat bermanfaat, " +
-                            "tetapi TANPA JAMINAN APA PUN, termasuk jaminan tersirat " +
-                            "mengenai kelayakan untuk diperjualbelikan atau kesesuaiannya " +
-                            "untuk tujuan tertentu. Lihat teks lengkap GPLv3 untuk detailnya.\n\n" +
-                            "Teks lengkap tersedia di file LICENSE dalam repositori sumber.",
+                        stringResource(R.string.license_summary),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showLicense = false }) { Text("Tutup") }
+                TextButton(onClick = { showLicense = false }) { Text(stringResource(R.string.common_close)) }
             },
         )
     }

@@ -1,4 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CHF Player</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_library">Collection</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Common -->
+    <string name="cd_back">Back</string>
+    <string name="cd_refresh">Refresh</string>
+    <string name="cd_clear">Clear</string>
+    <string name="cd_remove_history">Remove history</string>
+    <string name="cd_choose_server">Choose server</string>
+    <string name="common_retry">Try again</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_close">Close</string>
+    <string name="see_all">See all</string>
+
+    <!-- Home -->
+    <string name="home_loading">Loading home…</string>
+    <string name="home_error">Failed to load home screen. Check your internet connection.\n(%1$s)</string>
+    <string name="hero_play">Play</string>
+    <string name="hero_info">Info</string>
+    <string name="rail_grid_empty">Category data hasn\'t loaded yet. Go back Home first.</string>
+
+    <!-- Detail -->
+    <string name="detail_loading">Loading details…</string>
+    <string name="detail_error">Failed to load details. (%1$s)</string>
+    <string name="play_now">Play now</string>
+    <string name="play_resume">Continue</string>
+    <string name="play_episode">Play S%1$d E%2$d</string>
+    <string name="favorite">Favorite</string>
+    <string name="resume_banner">Last watched: %1$s (%2$d%%)</string>
+    <string name="resume_banner_percent">%1$d%% watched</string>
+    <string name="overview_more">Show more</string>
+    <string name="overview_less">Show less</string>
+    <string name="pick_episode">Choose episode</string>
+    <string name="episodes_count">%1$s · %2$d episodes</string>
+    <string name="cast_title">Cast</string>
+    <string name="similar_title">Similar titles</string>
+
+    <!-- Search -->
+    <string name="search_hint">Search movies, series, anime…</string>
+    <string name="search_loading">Searching…</string>
+    <string name="search_empty_hint">Type a title to start searching.</string>
+    <string name="search_empty_result">No results for “%1$s”.</string>
+    <string name="search_error">Search failed. (%1$s)</string>
+    <string name="search_type_all">All</string>
+    <string name="search_type_movie">Movies</string>
+    <string name="search_type_tv">Series</string>
+    <string name="search_type_anime">Anime</string>
+
+    <!-- Player -->
+    <string name="player_loading">Preparing stream…</string>
+    <string name="player_now_playing">Now Playing</string>
+    <string name="player_meta_subtitles">%1$s • %2$d subtitles</string>
+    <string name="player_pick_server">Choose server / provider</string>
+    <string name="player_no_subtitles">This server provides no subtitles. Try another provider with the button above.</string>
+    <string name="server_dialog_title">Choose server</string>
+    <string name="server_other_providers">Other providers</string>
+    <string name="player_error_no_server">No streaming server is available for this title. Try again later.</string>
+    <string name="player_error_fetch">Failed to fetch the stream. (%1$s)</string>
+    <string name="player_error_provider">Provider %1$s has no stream for this title.</string>
+    <string name="player_error_provider_load">Failed to load provider %1$s. (%2$s)</string>
+    <string name="player_error_playback">Server failed to play the video. Try another server from the Server menu.</string>
+
+    <!-- Library -->
+    <string name="tab_history">History (%1$d)</string>
+    <string name="tab_favorites">Favorites (%1$d)</string>
+    <string name="clear_history">Clear all history</string>
+    <string name="history_empty">No watch history yet. Start something from Home.</string>
+    <string name="favorites_empty">No favorites yet. Tap the Favorite button on the details page.</string>
+
+    <!-- Settings -->
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_subtitle_desc">Subtitle in this language is selected automatically when playback starts. If the first server does not provide it, the app looks on other providers.</string>
+    <string name="lang_indonesian">Indonesian</string>
+    <string name="lang_english">English</string>
+    <string name="lang_auto">Automatic (follow server)</string>
+    <string name="settings_try_alternates_title">Try other servers for subtitles</string>
+    <string name="settings_try_alternates_desc">Try other providers until the preferred subtitle is found. Video may start a little later.</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_clear_history_title">Clear watch history</string>
+    <string name="settings_clear_history_desc">All resume progress will be deleted.</string>
+    <string name="settings_clear_favorites_title">Clear favorites</string>
+    <string name="settings_clear_favorites_desc">All favorite titles will be deleted.</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_about_row">About CHF Player</string>
+    <string name="dialog_clear_history_title">Clear watch history?</string>
+    <string name="dialog_clear_favorites_title">Clear favorites?</string>
+    <string name="dialog_clear_history_msg">All resume progress will be permanently deleted from this device.</string>
+    <string name="dialog_clear_favorites_msg">All favorite titles will be permanently deleted from this device.</string>
+
+    <!-- About -->
+    <string name="app_tagline">Streaming for the frameXTV catalog.\nAndroid 10–17 (API 29–37)</string>
+    <string name="app_version">Version %1$s</string>
+    <string name="about_source_label">Source</string>
+    <string name="about_source_value">frameXTV API\nwith TMDB poster metadata</string>
+    <string name="about_tmdb_label">TMDB attribution</string>
+    <string name="about_tmdb_value">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="about_api_label">Third-party API</string>
+    <string name="about_api_value">frameXTV — not affiliated</string>
+    <string name="about_license_label">License</string>
+    <string name="about_license_value">GNU GPL v3</string>
+    <string name="about_mirror_label">API mirror</string>
+    <string name="about_mirror_value">api.framextv.tech\n(failover: .fun / .xyz / .pro / .cc)</string>
+    <string name="about_player_label">Player</string>
+    <string name="about_player_value">Media3 ExoPlayer (HLS)</string>
+    <string name="about_footer">Community open-source project for learning purposes. This app does not host any content; video is played from third-party APIs. Not affiliated with frameXTV or TMDB — please respect copyright.</string>
+    <string name="license_dialog_title">GPL v3 License</string>
+    <string name="license_summary">This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License version 3 as published by the Free Software Foundation.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the full GPLv3 text for details.\n\nThe full text is available in the LICENSE file in the source repository.</string>
 </resources>

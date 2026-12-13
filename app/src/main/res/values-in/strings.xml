@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CHF Player</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_search">Cari</string>
+    <string name="nav_library">Koleksi</string>
+    <string name="nav_settings">Pengaturan</string>
+
+    <!-- Common -->
+    <string name="cd_back">Kembali</string>
+    <string name="cd_refresh">Muat ulang</string>
+    <string name="cd_clear">Hapus</string>
+    <string name="cd_remove_history">Hapus riwayat</string>
+    <string name="cd_choose_server">Pilih server</string>
+    <string name="common_retry">Coba Lagi</string>
+    <string name="common_delete">Hapus</string>
+    <string name="common_cancel">Batal</string>
+    <string name="common_close">Tutup</string>
+    <string name="see_all">Lihat Semua</string>
+
+    <!-- Home -->
+    <string name="home_loading">Memuat beranda…</string>
+    <string name="home_error">Gagal memuat beranda. Periksa koneksi internet kamu.\n(%1$s)</string>
+    <string name="hero_play">Putar</string>
+    <string name="hero_info">Info</string>
+    <string name="rail_grid_empty">Data kategori belum dimuat. Kembali ke Beranda dulu ya.</string>
+
+    <!-- Detail -->
+    <string name="detail_loading">Memuat detail…</string>
+    <string name="detail_error">Gagal memuat detail. (%1$s)</string>
+    <string name="play_now">Putar Sekarang</string>
+    <string name="play_resume">Lanjutkan</string>
+    <string name="play_episode">Putar S%1$d E%2$d</string>
+    <string name="favorite">Favorit</string>
+    <string name="resume_banner">Terakhir ditonton: %1$s (%2$d%%)</string>
+    <string name="resume_banner_percent">%1$d%% ditonton</string>
+    <string name="overview_more">Selengkapnya</string>
+    <string name="overview_less">Tutup</string>
+    <string name="pick_episode">Pilih Episode</string>
+    <string name="episodes_count">%1$s · %2$d episode</string>
+    <string name="cast_title">Pemeran</string>
+    <string name="similar_title">Rekomendasi Serupa</string>
+
+    <!-- Search -->
+    <string name="search_hint">Cari film, series, anime…</string>
+    <string name="search_loading">Mencari…</string>
+    <string name="search_empty_hint">Ketik judul untuk mulai mencari.</string>
+    <string name="search_empty_result">Tidak ditemukan untuk “%1$s”.</string>
+    <string name="search_error">Gagal mencari. (%1$s)</string>
+    <string name="search_type_all">Semua</string>
+    <string name="search_type_movie">Film</string>
+    <string name="search_type_tv">Series</string>
+    <string name="search_type_anime">Anime</string>
+
+    <!-- Player -->
+    <string name="player_loading">Menyiapkan stream…</string>
+    <string name="player_now_playing">Now Playing</string>
+    <string name="player_meta_subtitles">%1$s • %2$d subtitle</string>
+    <string name="player_pick_server">Pilih Server / Provider</string>
+    <string name="player_no_subtitles">Server ini tidak menyediakan subtitle. Coba provider lain lewat tombol di atas.</string>
+    <string name="server_dialog_title">Pilih Server</string>
+    <string name="server_other_providers">Provider lain</string>
+    <string name="player_error_no_server">Tidak ada server stream yang tersedia untuk judul ini. Coba lagi nanti.</string>
+    <string name="player_error_fetch">Gagal mengambil stream. (%1$s)</string>
+    <string name="player_error_provider">Provider %1$s tidak punya stream untuk judul ini.</string>
+    <string name="player_error_provider_load">Gagal memuat provider %1$s. (%2$s)</string>
+    <string name="player_error_playback">Server gagal memutar video. Coba server lain dari menu Server.</string>
+
+    <!-- Library -->
+    <string name="tab_history">Riwayat (%1$d)</string>
+    <string name="tab_favorites">Favorit (%1$d)</string>
+    <string name="clear_history">Hapus Semua Riwayat</string>
+    <string name="history_empty">Belum ada riwayat tontonan. Mulai putar sesuatu dari Beranda.</string>
+    <string name="favorites_empty">Belum ada favorit. Tekan tombol Favorit di halaman detail.</string>
+
+    <!-- Settings -->
+    <string name="settings_section_playback">Pemutaran</string>
+    <string name="settings_subtitle_desc">Bahasa subtitle yang otomatis dipilih saat video mulai. Jika server pertama tidak menyediakannya, aplikasi mencari di provider lain.</string>
+    <string name="lang_indonesian">Bahasa Indonesia</string>
+    <string name="lang_english">English</string>
+    <string name="lang_auto">Otomatis (ikuti server)</string>
+    <string name="settings_try_alternates_title">Cari subtitle di server lain</string>
+    <string name="settings_try_alternates_desc">Coba provider lain sampai subtitle pilihan ditemukan. Video mungkin mulai sedikit lebih lama.</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_clear_history_title">Hapus riwayat tontonan</string>
+    <string name="settings_clear_history_desc">Semua progres resume akan hilang.</string>
+    <string name="settings_clear_favorites_title">Hapus favorit</string>
+    <string name="settings_clear_favorites_desc">Semua judul favorit akan hilang.</string>
+    <string name="settings_section_about">Tentang</string>
+    <string name="settings_about_row">Tentang CHF Player</string>
+    <string name="dialog_clear_history_title">Hapus riwayat tontonan?</string>
+    <string name="dialog_clear_favorites_title">Hapus favorit?</string>
+    <string name="dialog_clear_history_msg">Semua progres resume tontonan akan dihapus permanen dari perangkat ini.</string>
+    <string name="dialog_clear_favorites_msg">Semua judul favorit akan dihapus permanen dari perangkat ini.</string>
+
+    <!-- About -->
+    <string name="app_tagline">Streaming untuk katalog frameXTV.\nAndroid 10–17 (API 29–37)</string>
+    <string name="app_version">Versi %1$s</string>
+    <string name="about_source_label">Sumber data</string>
+    <string name="about_source_value">frameXTV API\ndengan metadata poster TMDB</string>
+    <string name="about_tmdb_label">Atribusi TMDB</string>
+    <string name="about_tmdb_value">This product uses the TMDB API but is not endorsed or certified by TMDB.</string>
+    <string name="about_api_label">API pihak ketiga</string>
+    <string name="about_api_value">frameXTV — tidak berafiliasi</string>
+    <string name="about_license_label">Lisensi</string>
+    <string name="about_license_value">GNU GPL v3</string>
+    <string name="about_mirror_label">API mirror</string>
+    <string name="about_mirror_value">api.framextv.tech\n(failover: .fun / .xyz / .pro / .cc)</string>
+    <string name="about_player_label">Pemutar</string>
+    <string name="about_player_value">Media3 ExoPlayer (HLS)</string>
+    <string name="about_footer">Proyek open-source komunitas untuk tujuan pembelajaran. Aplikasi ini tidak meng-hosting konten apa pun; video diputar dari API pihak ketiga. Tidak berafiliasi dengan frameXTV maupun TMDB — hormati hak cipta pemilik konten.</string>
+    <string name="license_dialog_title">Lisensi GPL v3</string>
+    <string name="license_summary">Program ini adalah perangkat lunak bebas: kamu dapat mendistribusikan ulang dan/atau memodifikasinya di bawah ketentuan GNU General Public License versi 3 yang diterbitkan oleh Free Software Foundation.\n\nProgram ini didistribusikan dengan harapan dapat bermanfaat, tetapi TANPA JAMINAN APA PUN, termasuk jaminan tersirat mengenai kelayakan untuk diperjualbelikan atau kesesuaiannya untuk tujuan tertentu. Lihat teks lengkap GPLv3 untuk detailnya.\n\nTeks lengkap tersedia di file LICENSE dalam repositori sumber.</string>
+</resources>

@@ -27,12 +27,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.chfplayer.app.R
 import com.chfplayer.app.data.repository.MediaRepository
 import com.chfplayer.app.data.repository.MediaUi
 import com.chfplayer.app.ui.components.EmptyState
@@ -56,7 +58,8 @@ data class SearchUiState(
     val totalPages: Int = 1,
     val loading: Boolean = false,
     val loadingMore: Boolean = false,
-    val error: String? = null,
+    val errorRes: Int? = null,
+    val errorArgs: List<Any> = emptyList(),
     val searched: Boolean = false,
 )
 
@@ -75,7 +78,7 @@ class SearchViewModel(
                 delay(450)
                 val q = _state.value.query.trim()
                 if (q.isBlank()) {
-                    _state.update { it.copy(items = emptyList(), searched = false, error = null) }
+                    _state.update { it.copy(items = emptyList(), searched = false, errorRes = null, errorArgs = emptyList()) }
                 } else {
                     runSearch(reset = true)
                 }
@@ -111,7 +114,8 @@ class SearchViewModel(
             it.copy(
                 loading = reset,
                 loadingMore = !reset,
-                error = null,
+                errorRes = null,
+                errorArgs = emptyList(),
                 searched = true,
             )
         }
@@ -140,7 +144,8 @@ class SearchViewModel(
                 it.copy(
                     loading = false,
                     loadingMore = false,
-                    error = if (reset) "Gagal mencari. (${e.message ?: "error"})" else it.error,
+                    errorRes = if (reset) R.string.search_error else it.errorRes,
+                    errorArgs = if (reset) listOf(e.message ?: "error") else it.errorArgs,
                 )
             }
         }
@@ -201,12 +206,12 @@ fun SearchScreen(
         OutlinedTextField(
             value = state.query,
             onValueChange = { vm.onQueryChange(it) },
-            placeholder = { Text("Cari film, series, anime…") },
+            placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (state.query.isNotEmpty()) {
                     IconButton(onClick = { vm.onQueryChange("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Hapus")
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cd_clear))
                     }
                 }
             },
@@ -217,7 +222,13 @@ fun SearchScreen(
                     .padding(horizontal = 16.dp),
         )
 
-        val types = listOf("all" to "Semua", "movie" to "Film", "tv" to "Series", "anime" to "Anime")
+        val types =
+            listOf(
+                "all" to stringResource(R.string.search_type_all),
+                "movie" to stringResource(R.string.search_type_movie),
+                "tv" to stringResource(R.string.search_type_tv),
+                "anime" to stringResource(R.string.search_type_anime),
+            )
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -231,11 +242,16 @@ fun SearchScreen(
             }
         }
 
+        val errorRes = state.errorRes
         when {
-            state.loading -> LoadingState(message = "Mencari…")
-            state.error != null && state.items.isEmpty() -> ErrorState(message = state.error ?: "Error", onRetry = { vm.retry() })
-            !state.searched -> EmptyState("Ketik judul untuk mulai mencari.")
-            state.items.isEmpty() -> EmptyState("Tidak ditemukan untuk “${state.query}”.")
+            state.loading -> LoadingState(message = stringResource(R.string.search_loading))
+            errorRes != null && state.items.isEmpty() ->
+                ErrorState(
+                    message = stringResource(errorRes, *state.errorArgs.toTypedArray()),
+                    onRetry = { vm.retry() },
+                )
+            !state.searched -> EmptyState(stringResource(R.string.search_empty_hint))
+            state.items.isEmpty() -> EmptyState(stringResource(R.string.search_empty_result, state.query))
             else -> {
                 LazyVerticalGrid(
                     state = gridState,

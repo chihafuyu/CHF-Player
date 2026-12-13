@@ -11,9 +11,10 @@ streaming HLS dengan ganti server, subtitle multi-bahasa, PiP, riwayat tontonan
 
 ### Lewat GitHub Releases (resmi)
 
-Push tag versi — atau jalankan workflow **Release** manual dari tab Actions
-(kolom versi boleh dikosongkan: otomatis dihitung dari commit sejak tag
-terakhir dengan aturan yang sama seperti semantic-release):
+Jalankan workflow **Release** manual dari tab Actions (Run workflow) — ini
+satu-satunya cara APK dibuat; push ke `main`/`dev` tidak membangun aplikasi.
+Kolom versi boleh dikosongkan (otomatis dihitung dari commit sejak tag
+terakhir, dengan aturan yang sama seperti semantic-release):
 
 ```bash
 git tag v1.0.0
@@ -181,10 +182,9 @@ push ke `main` oleh semantic-release:
 | `feat!:` / `BREAKING CHANGE:` | mayor | `2.0.0` |
 | `docs:` / `chore:` / `ci:` / dll | tidak rilis | — |
 
-Setelah tag + GitHub Release dibuat, workflow APK otomatis mengisi kedua APK
-(release + debug) beserta changelog Morphe-style. Tag manual
-(`git tag v1.2.3 && git push origin v1.2.3`) tetap didukung. Format commit
-lengkap ada di [CONTRIBUTING.md](CONTRIBUTING.md).
+Setelah tag + GitHub Release (shell) dibuat, APK-nya dibangun hanya saat
+workflow **Release** dijalankan manual — push ke `main`/`dev` tidak pernah
+merakit aplikasi. Format commit lengkap ada di [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > **Catatan setup:** workflow Semantic Release membutuhkan secret
 > `SEMANTIC_RELEASE_TOKEN` — PAT dengan scope `repo` + `workflow`

@@ -1,5 +1,6 @@
 package com.chfplayer.app.ui.home
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -49,6 +51,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.chfplayer.app.R
 import com.chfplayer.app.data.repository.HomeData
 import com.chfplayer.app.data.repository.MediaRepository
 import com.chfplayer.app.data.repository.MediaUi
@@ -75,7 +78,8 @@ class HomeViewModel(
         ) : UiState
 
         data class Error(
-            val message: String,
+            @StringRes val messageRes: Int,
+            val args: List<Any> = emptyList(),
         ) : UiState
     }
 
@@ -92,7 +96,7 @@ class HomeViewModel(
             try {
                 _state.value = UiState.Success(repo.home(forceRefresh))
             } catch (e: Exception) {
-                _state.value = UiState.Error("Gagal memuat beranda. Periksa koneksi internet kamu.\n(${e.message ?: "error"})")
+                _state.value = UiState.Error(R.string.home_error, listOf(e.message ?: "error"))
             }
         }
     }
@@ -113,8 +117,12 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsState()
     when (val s = state) {
-        is HomeViewModel.UiState.Loading -> LoadingState(message = "Memuat beranda…")
-        is HomeViewModel.UiState.Error -> ErrorState(message = s.message, onRetry = { viewModel.load(forceRefresh = true) })
+        is HomeViewModel.UiState.Loading -> LoadingState(message = stringResource(R.string.home_loading))
+        is HomeViewModel.UiState.Error ->
+            ErrorState(
+                message = stringResource(s.messageRes, *s.args.toTypedArray()),
+                onRetry = { viewModel.load(forceRefresh = true) },
+            )
         is HomeViewModel.UiState.Success ->
             HomeContent(
                 data = s.data,
@@ -165,7 +173,7 @@ private fun HomeContent(
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.45f)),
         ) {
-            Icon(Icons.Filled.Refresh, contentDescription = "Muat ulang", tint = Color.White)
+            Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.cd_refresh), tint = Color.White)
         }
     }
 }
@@ -237,10 +245,10 @@ private fun HeroCarousel(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { onOpenDetail(current) }) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                        Text("Putar")
+                        Text(stringResource(R.string.hero_play))
                     }
                     FilledTonalButton(onClick = { onOpenDetail(current) }) {
-                        Text("Info")
+                        Text(stringResource(R.string.hero_info))
                     }
                 }
             }
@@ -279,7 +287,7 @@ fun RailGridScreen(
 ) {
     val rail = repo.cachedHome?.rails?.firstOrNull { it.key == railKey }
     if (rail == null) {
-        EmptyState("Data kategori belum dimuat. Kembali ke Beranda dulu ya.")
+        EmptyState(stringResource(R.string.rail_grid_empty))
         return
     }
     Column(Modifier.fillMaxSize()) {

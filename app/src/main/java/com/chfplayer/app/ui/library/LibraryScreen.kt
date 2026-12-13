@@ -36,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.chfplayer.app.R
 import com.chfplayer.app.data.local.FavoriteEntry
 import com.chfplayer.app.data.local.HistoryEntry
 import com.chfplayer.app.data.local.LocalStore
@@ -47,7 +49,6 @@ import com.chfplayer.app.ui.components.MediaCard
 import com.chfplayer.app.ui.components.PosterImage
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -70,7 +71,7 @@ fun LibraryScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = "Koleksi",
+            text = stringResource(R.string.nav_library),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
@@ -79,16 +80,16 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Riwayat (${history.size})") })
+                FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text(stringResource(R.string.tab_history, history.size)) })
             }
             item {
-                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Favorit (${favorites.size})") })
+                FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text(stringResource(R.string.tab_favorites, favorites.size)) })
             }
         }
 
         if (tab == 0) {
             if (history.isEmpty()) {
-                EmptyState("Belum ada riwayat tontonan. Mulai putar sesuatu dari Beranda.")
+                EmptyState(stringResource(R.string.history_empty))
             } else {
                 Row(
                     Modifier
@@ -97,7 +98,7 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.End,
                 ) {
                     TextButton(onClick = { scope.launch { store.clearHistory() } }) {
-                        Text("Hapus Semua Riwayat")
+                        Text(stringResource(R.string.clear_history))
                     }
                 }
                 LazyColumn(
@@ -115,7 +116,7 @@ fun LibraryScreen(
             }
         } else {
             if (favorites.isEmpty()) {
-                EmptyState("Belum ada favorit. Tekan tombol Favorit di halaman detail.")
+                EmptyState(stringResource(R.string.favorites_empty))
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 118.dp),
@@ -141,7 +142,7 @@ private fun HistoryRow(
 ) {
     val dateText =
         remember(entry.updatedAt) {
-            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.forLanguageTag("id-ID")).format(Date(entry.updatedAt))
+            SimpleDateFormat("dd MMM yyyy, HH:mm").format(Date(entry.updatedAt))
         }
     Row(
         Modifier
@@ -178,7 +179,7 @@ private fun HistoryRow(
             )
         }
         IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Close, contentDescription = "Hapus riwayat")
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cd_remove_history))
         }
     }
 }

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -46,14 +47,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -68,6 +73,7 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.PlayerView
 import com.chfplayer.app.PipState
+import com.chfplayer.app.R
 import com.chfplayer.app.data.local.HistoryEntry
 import com.chfplayer.app.data.local.LocalStore
 import com.chfplayer.app.data.repository.MediaRepository
@@ -109,7 +115,8 @@ class PlayerViewModel(
         ) : UiState
 
         data class Error(
-            val message: String,
+            @StringRes val messageRes: Int,
+            val args: List<Any> = emptyList(),
         ) : UiState
     }
 
@@ -137,7 +144,7 @@ class PlayerViewModel(
                     )
                 _state.value =
                     if (data.sources.isEmpty()) {
-                        UiState.Error("Tidak ada server stream yang tersedia untuk judul ini. Coba lagi nanti.")
+                        UiState.Error(R.string.player_error_no_server)
                     } else {
                         UiState.Ready(
                             data = data,
@@ -149,7 +156,7 @@ class PlayerViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = UiState.Error("Gagal mengambil stream. (${e.message ?: "error"})")
+                _state.value = UiState.Error(R.string.player_error_fetch, listOf(e.message ?: "error"))
             }
         }
     }
@@ -176,7 +183,7 @@ class PlayerViewModel(
                 val data = repo.stream(args.id, args.type, args.season, args.episode, provider)
                 _state.value =
                     if (data.sources.isEmpty()) {
-                        UiState.Error("Provider $provider tidak punya stream untuk judul ini.")
+                        UiState.Error(R.string.player_error_provider, listOf(provider))
                     } else {
                         UiState.Ready(
                             data = data,
@@ -188,7 +195,7 @@ class PlayerViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = UiState.Error("Gagal memuat provider $provider. (${e.message ?: "error"})")
+                _state.value = UiState.Error(R.string.player_error_provider_load, listOf(provider, e.message ?: "error"))
             }
         }
     }
@@ -199,7 +206,7 @@ class PlayerViewModel(
                 current !is UiState.Ready -> current
                 current.sourceIndex < current.data.sources.lastIndex ->
                     current.copy(sourceIndex = current.sourceIndex + 1, startPositionMs = 0L)
-                else -> UiState.Error("Server gagal memutar video. Coba server lain dari menu Server.")
+                else -> UiState.Error(R.string.player_error_playback)
             }
         }
     }
@@ -250,8 +257,12 @@ fun PlayerScreen(
             .background(Color.Black),
     ) {
         when (val s = state) {
-            is PlayerViewModel.UiState.Loading -> LoadingState(message = "Menyiapkan stream…")
-            is PlayerViewModel.UiState.Error -> ErrorState(message = s.message, onRetry = { vm.load() })
+            is PlayerViewModel.UiState.Loading -> LoadingState(message = stringResource(R.string.player_loading))
+            is PlayerViewModel.UiState.Error ->
+                ErrorState(
+                    message = stringResource(s.messageRes, *s.args.toTypedArray()),
+                    onRetry = { vm.load() },
+                )
             is PlayerViewModel.UiState.Ready ->
                 PlayerBox(
                     vm = vm,
@@ -288,6 +299,16 @@ private fun PlayerBox(
                 override fun onPlayerError(error: PlaybackException) {
                     vm.onPlaybackError()
                 }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    // Keep the screen on only while actually playing (battery).
+                    val window = activity?.window ?: return
+                    if (isPlaying) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
             }
         exoPlayer.addListener(listener)
         onDispose {
@@ -306,8 +327,21 @@ private fun PlayerBox(
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(exoPlayer, lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                // Pause when the app goes to background (unless in PiP) so
+                // video decoding does not drain battery behind the scenes.
+                if (event == Lifecycle.Event.ON_PAUSE && activity?.isInPictureInPictureMode != true) {
+                    exoPlayer.pause()
+                }
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     DisposableEffect(Unit) {
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         PipState.activePlayer.value = true
         onDispose {
             activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -367,7 +401,7 @@ private fun PlayerBox(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = args.title.ifBlank { "Now Playing" },
+                        text = args.title.ifBlank { stringResource(R.string.player_now_playing) },
                         style = MaterialTheme.typography.headlineSmall,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -375,8 +409,11 @@ private fun PlayerBox(
                     val qualityText = source.quality?.takeIf { it.isNotBlank() }
                     Text(
                         text =
-                            listOfNotNull(source.label, qualityText).joinToString(" • ") +
-                                " • ${ready.data.subtitles.size} subtitle",
+                            stringResource(
+                                R.string.player_meta_subtitles,
+                                listOfNotNull(source.label, qualityText).joinToString(" • "),
+                                ready.data.subtitles.size,
+                            ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -387,11 +424,11 @@ private fun PlayerBox(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Filled.Settings, contentDescription = null)
-                        Text("Pilih Server / Provider")
+                        Text(stringResource(R.string.player_pick_server))
                     }
                     if (ready.data.subtitles.isEmpty()) {
                         Text(
-                            "Server ini tidak menyediakan subtitle. Coba provider lain lewat tombol di atas.",
+                            stringResource(R.string.player_no_subtitles),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary,
                         )
@@ -410,7 +447,7 @@ private fun PlayerBox(
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.5f)),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back), tint = Color.White)
             }
 
             if (fullscreen.value) {
@@ -423,7 +460,7 @@ private fun PlayerBox(
                             .clip(CircleShape)
                             .background(Color.Black.copy(alpha = 0.55f)),
                 ) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Pilih server", tint = Color.White)
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.cd_choose_server), tint = Color.White)
                 }
             }
         }
@@ -431,7 +468,7 @@ private fun PlayerBox(
         if (showServers) {
             AlertDialog(
                 onDismissRequest = { showServers = false },
-                title = { Text("Pilih Server") },
+                title = { Text(stringResource(R.string.server_dialog_title)) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         ready.data.sources.forEachIndexed { index, candidate ->
@@ -463,7 +500,7 @@ private fun PlayerBox(
                         }
                         if (ready.data.alternates.isNotEmpty()) {
                             Text(
-                                "Provider lain",
+                                stringResource(R.string.server_other_providers),
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
                             )
@@ -482,7 +519,7 @@ private fun PlayerBox(
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { showServers = false }) { Text("Tutup") }
+                    TextButton(onClick = { showServers = false }) { Text(stringResource(R.string.common_close)) }
                 },
             )
         }
@@ -532,13 +569,21 @@ private fun buildPlayer(
         }
 
     return ExoPlayer.Builder(context).build().apply {
+        val trackParams = trackSelectionParameters.buildUpon()
         if (!preferredSubtitleLanguage.isNullOrBlank()) {
-            trackSelectionParameters =
-                trackSelectionParameters
-                    .buildUpon()
-                    .setPreferredTextLanguage(preferredSubtitleLanguage)
-                    .build()
+            trackParams.setPreferredTextLanguage(preferredSubtitleLanguage)
         }
+        // Never decode video larger than the physical screen: decoding 4K on
+        // a 1080p panel only wastes battery and generates heat.
+        val maxDimension =
+            maxOf(
+                context.resources.displayMetrics.widthPixels,
+                context.resources.displayMetrics.heightPixels,
+            )
+        if (maxDimension > 0) {
+            trackParams.setMaxVideoSize(maxDimension, maxDimension)
+        }
+        trackSelectionParameters = trackParams.build()
         setMediaSource(mediaSource)
         if (startPositionMs > 5_000) seekTo(startPositionMs)
         prepare()

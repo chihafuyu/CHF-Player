@@ -1,6 +1,7 @@
 package com.chfplayer.app.ui.navigation
 
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -24,6 +26,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.chfplayer.app.AppContainer
 import com.chfplayer.app.PipState
+import com.chfplayer.app.R
 import com.chfplayer.app.ui.detail.DetailScreen
 import com.chfplayer.app.ui.home.HomeScreen
 import com.chfplayer.app.ui.home.HomeViewModel
@@ -37,7 +40,7 @@ import com.chfplayer.app.ui.settings.SettingsScreen
 
 private data class TopDestination(
     val route: String,
-    val label: String,
+    @StringRes val labelRes: Int,
 )
 
 @Composable
@@ -49,10 +52,10 @@ fun AppNav(container: AppContainer) {
 
     val destinations =
         listOf(
-            TopDestination("home", "Beranda"),
-            TopDestination("search", "Cari"),
-            TopDestination("library", "Koleksi"),
-            TopDestination("settings", "Pengaturan"),
+            TopDestination("home", R.string.nav_home),
+            TopDestination("search", R.string.nav_search),
+            TopDestination("library", R.string.nav_library),
+            TopDestination("settings", R.string.nav_settings),
         )
     val showBottomBar = !inPip && destinations.any { it.route == currentRoute }
 
@@ -80,10 +83,10 @@ fun AppNav(container: AppContainer) {
                                             "settings" -> Icons.Filled.Settings
                                             else -> Icons.Filled.Favorite
                                         },
-                                    contentDescription = destination.label,
+                                    contentDescription = stringResource(destination.labelRes),
                                 )
                             },
-                            label = { Text(destination.label) },
+                            label = { Text(stringResource(destination.labelRes)) },
                         )
                     }
                 }

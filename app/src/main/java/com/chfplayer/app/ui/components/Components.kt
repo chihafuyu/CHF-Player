@@ -25,10 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.chfplayer.app.R
 import com.chfplayer.app.data.repository.MediaUi
 
 @Composable
@@ -124,7 +126,7 @@ fun SectionHeader(
         Text(text = title, style = MaterialTheme.typography.titleMedium)
         if (onSeeAll != null) {
             Text(
-                text = "Lihat Semua",
+                text = stringResource(R.string.see_all),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier =
@@ -171,7 +173,7 @@ fun ErrorState(
                 modifier = Modifier.size(48.dp),
             )
             Text(text = message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            Button(onClick = onRetry) { Text("Coba Lagi") }
+            Button(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
         }
     }
 }
