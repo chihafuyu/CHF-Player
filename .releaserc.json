@@ -9,6 +9,7 @@
         "successComment": false,
         "failComment": false,
         "releasedLabels": false,
+        "draft": true,
         "assets": []
       }
     ]

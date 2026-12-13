@@ -182,9 +182,10 @@ push ke `main` oleh semantic-release:
 | `feat!:` / `BREAKING CHANGE:` | mayor | `2.0.0` |
 | `docs:` / `chore:` / `ci:` / dll | tidak rilis | — |
 
-Setelah tag + GitHub Release (shell) dibuat, APK-nya dibangun hanya saat
-workflow **Release** dijalankan manual — push ke `main`/`dev` tidak pernah
-merakit aplikasi. Format commit lengkap ada di [CONTRIBUTING.md](CONTRIBUTING.md).
+Setelah tag + GitHub Release **draft** dibuat semantic-release, APK-nya
+dibangun hanya saat workflow **Release** dijalankan manual (draft langsung
+terbit begitu APK ter-upload) — push ke `main`/`dev` tidak pernah merakit
+aplikasi. Format commit lengkap ada di [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > **Catatan setup:** workflow Semantic Release membutuhkan secret
 > `SEMANTIC_RELEASE_TOKEN` — PAT dengan scope `repo` + `workflow`

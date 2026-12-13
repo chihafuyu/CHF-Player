@@ -58,6 +58,7 @@ jobs:
       - name: Determine version and tag
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -n "$INPUT_VERSION" ]; then
             VERSION="${INPUT_VERSION#v}"
@@ -141,7 +142,7 @@ jobs:
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
-            gh release edit "$TAG" --title "CHF Player $TAG" --notes-file "notes-release.md"
+            gh release edit "$TAG" --title "CHF Player $TAG" --notes-file "notes-release.md" --draft=false
           else
             gh release create "$TAG" "${ASSETS[@]}" \
               --title "CHF Player $TAG" --notes-file "notes-release.md" --target "$GITHUB_SHA"

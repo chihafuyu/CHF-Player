@@ -65,6 +65,21 @@ def git(args: list[str]) -> str:
     ).stdout
 
 
+def release_is_draft(tag: str) -> bool:
+    """Return True when the GitHub release for tag exists as a draft."""
+    try:
+        result = subprocess.run(
+            ["gh", "release", "view", tag, "--json", "isDraft", "--jq", ".isDraft"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+    except OSError:
+        return False
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
 def last_release_tag() -> tuple[str, SemVer] | None:
     """Return (tag, version) of the newest vX.Y.Z tag, or None if there is none."""
     for raw_tag in git(["tag", "--sort=-v:refname"]).splitlines():
@@ -112,6 +127,11 @@ def main() -> None:
         return
 
     tag, version = found
+    if release_is_draft(tag):
+        print(f"Rilis {tag} masih draft — versi itu dipakai ulang untuk build APK manual", file=sys.stderr)
+        print(version)
+        return
+
     level = bump_level(commit_messages(f"{tag}..HEAD"))
     if level == BumpLevel.NONE:
         print(f"Tidak ada commit releasable sejak {tag} — fallback patch bump", file=sys.stderr)

@@ -7,8 +7,9 @@ name: Semantic Release
 #   docs/chore/ci/...    -> tidak rilis
 #
 # Alur: push ke main -> semantic-release membuat tag vX.Y.Z + GitHub Release
-# (shell, tanpa APK). APK dibangun HANYA oleh workflow Release saat
-# dijalankan manual (workflow_dispatch) — push tidak pernah membangun aplikasi.
+# DRAFT (belum terbit, tanpa APK). APK dibangun HANYA oleh workflow Release
+# saat dijalankan manual (workflow_dispatch), yang menerbitkan draft itu
+# setelah APK ter-upload — push tidak pernah membangun aplikasi.
 #
 # Token: workflow ini memakai secret SEMANTIC_RELEASE_TOKEN (PAT), BUKAN
 # GITHUB_TOKEN, karena push tag yang menyentuh file workflow ditolak oleh
