@@ -18,3 +18,4 @@ release/
 dist/
 notes-release.md
 notes-debug.md
+__pycache__/
