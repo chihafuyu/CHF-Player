@@ -7,9 +7,14 @@ name: Semantic Release
 #   docs/chore/ci/...    -> tidak rilis
 #
 # Alur: push ke main -> semantic-release membuat tag vX.Y.Z + GitHub Release
-# -> workflow release.yml dipicu via workflow_dispatch untuk mengisi APK,
-# checksum, dan changelog bergaya Morphe ke rilis tersebut.
+# -> push tag tersebut (memakai PAT, lihat bawah) memicu release.yml untuk
+# mengisi APK, checksum, dan changelog bergaya Morphe ke rilis tersebut.
 # Tag manual (git push origin v1.2.3) tetap didukung release.yml seperti biasa.
+#
+# Token: workflow ini memakai secret SEMANTIC_RELEASE_TOKEN (PAT), BUKAN
+# GITHUB_TOKEN, karena push tag yang menyentuh file workflow ditolak oleh
+# GitHub App token tanpa permission "workflows" pada level API — permission
+# tersebut tidak tersedia di blok `permissions:` GITHUB_TOKEN.
 
 "on":
   push:
@@ -24,7 +29,6 @@ permissions:
   issues: write
   pull-requests: write
   actions: write
-  workflows: write
 
 concurrency:
   group: semantic-release
@@ -41,6 +45,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          token: ${{ secrets.SEMANTIC_RELEASE_TOKEN }}
 
       - name: Semantic Release
         id: semantic
@@ -48,14 +53,5 @@ jobs:
         with:
           skip_npm_plugin: true
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Trigger APK release workflow (release.yml)
-        if: steps.semantic.outputs.new_release_published == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "New version: ${{ steps.semantic.outputs.new_release_version }}"
-          gh workflow run release.yml -f version="${{ steps.semantic.outputs.new_release_version }}"
-          echo "APK build triggered. Pantau di tab Actions > Release." >> "$GITHUB_STEP_SUMMARY"
+          GH_TOKEN: ${{ secrets.SEMANTIC_RELEASE_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.SEMANTIC_RELEASE_TOKEN }}

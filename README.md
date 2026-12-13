@@ -179,3 +179,9 @@ Setelah tag + GitHub Release dibuat, workflow APK otomatis mengisi kedua APK
 (release + debug) beserta changelog Morphe-style. Tag manual
 (`git tag v1.2.3 && git push origin v1.2.3`) tetap didukung. Format commit
 lengkap ada di [CONTRIBUTING.md](CONTRIBUTING.md).
+
+> **Catatan setup:** workflow Semantic Release membutuhkan secret
+> `SEMANTIC_RELEASE_TOKEN` — PAT dengan scope `repo` + `workflow`
+> (token bawaan `GITHUB_TOKEN` ditolak GitHub saat push tag yang menyentuh
+> file workflow). Buat di Settings → Developer settings → Personal access
+> tokens, lalu simpan sebagai repository secret dengan nama tersebut.
