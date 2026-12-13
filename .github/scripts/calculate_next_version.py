@@ -15,36 +15,76 @@ Only the version string is printed to stdout; diagnostics go to stderr.
 import re
 import subprocess
 import sys
+from collections.abc import Iterable
+from dataclasses import dataclass
+from enum import IntEnum
 
 
-def git(args):
+class BumpLevel(IntEnum):
+    """Semantic version bump severity derived from commit messages."""
+
+    NONE = 0
+    PATCH = 1
+    MINOR = 2
+    MAJOR = 3
+
+
+@dataclass(frozen=True, slots=True)
+class SemVer:
+    """An immutable semantic version (major.minor.patch)."""
+
+    major: int
+    minor: int
+    patch: int
+
+    @classmethod
+    def parse(cls, tag: str) -> SemVer | None:
+        """Parse a vX.Y.Z tag into a SemVer, or None if it does not match."""
+        match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", tag)
+        if match is None:
+            return None
+        return cls(*(int(part) for part in match.groups()))
+
+    def bumped(self, level: BumpLevel) -> SemVer:
+        """Return the next version after applying the given bump level."""
+        if level >= BumpLevel.MAJOR:
+            return SemVer(self.major + 1, 0, 0)
+        if level >= BumpLevel.MINOR:
+            return SemVer(self.major, self.minor + 1, 0)
+        return SemVer(self.major, self.minor, self.patch + 1)
+
+    def __str__(self) -> str:
+        """Return the version formatted as major.minor.patch."""
+        return f"{self.major}.{self.minor}.{self.patch}"
+
+
+def git(args: list[str]) -> str:
     """Run a git command and return its stdout, raising on failure."""
     return subprocess.run(
-        args, capture_output=True, text=True, check=True
+        args, capture_output=True, text=True, encoding="utf-8", check=True
     ).stdout
 
 
-def last_release_tag():
-    """Return (tag, (major, minor, patch)) of the newest vX.Y.Z tag, or (None, None)."""
-    tags = [t.strip() for t in git(["tag", "--sort=-v:refname"]).splitlines() if t.strip()]
-    pattern = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
-    for tag in tags:
-        match = pattern.match(tag)
-        if match:
-            return tag, tuple(int(part) for part in match.groups())
-    return None, None
+def last_release_tag() -> tuple[str, SemVer] | None:
+    """Return (tag, version) of the newest vX.Y.Z tag, or None if there is none."""
+    for raw_tag in git(["tag", "--sort=-v:refname"]).splitlines():
+        tag = raw_tag.strip()
+        parsed = SemVer.parse(tag)
+        if parsed is not None:
+            return tag, parsed
+    return None
 
 
-def commit_messages(range_spec):
+def commit_messages(range_spec: str) -> list[str]:
     """Return full commit messages in range, split on the NUL separator."""
     raw = git(["log", "--pretty=format:%B%x00", range_spec])
     return [chunk.strip() for chunk in raw.split("\x00") if chunk.strip()]
 
 
-def bump_level(messages):
-    """Return the bump level (0 none, 1 patch, 2 minor, 3 major) for messages."""
+def bump_level(messages: Iterable[str]) -> BumpLevel:
+    """Return the bump level (NONE/PATCH/MINOR/MAJOR) for commit messages."""
     subject_pattern = re.compile(r"^([A-Za-z]+)(\([^)]*\))?(!)?:\s")
-    level = 0
+    level = BumpLevel.NONE
     for message in messages:
         lines = message.splitlines()
         subject = lines[0] if lines else ""
@@ -53,42 +93,32 @@ def bump_level(messages):
             line.startswith(("BREAKING CHANGE:", "BREAKING-CHANGE:")) for line in lines
         )
         if breaking:
-            return 3
+            return BumpLevel.MAJOR
         if match:
             ctype = match.group(1).lower()
             if ctype in ("feat", "feature"):
-                level = max(level, 2)
+                level = max(level, BumpLevel.MINOR)
             elif ctype in ("fix", "perf", "revert"):
-                level = max(level, 1)
+                level = max(level, BumpLevel.PATCH)
     return level
 
 
-def main():
+def main() -> None:
     """Compute and print the next version based on commits since the last tag."""
-    tag, version = last_release_tag()
-    if tag is None:
+    found = last_release_tag()
+    if found is None:
         print("Tidak ada tag sebelumnya — rilis pertama: 1.0.0", file=sys.stderr)
         print("1.0.0")
         return
 
-    messages = commit_messages(f"{tag}..HEAD")
-    level = bump_level(messages)
-    major, minor, patch = version
-    if level == 3:
-        print(f"Breaking change terdeteksi sejak {tag} — major bump", file=sys.stderr)
-        print(f"{major + 1}.0.0")
-    elif level == 2:
-        print(f"Commit feat sejak {tag} — minor bump", file=sys.stderr)
-        print(f"{major}.{minor + 1}.0")
-    elif level == 1:
-        print(f"Commit fix/perf sejak {tag} — patch bump", file=sys.stderr)
-        print(f"{major}.{minor}.{patch + 1}")
+    tag, version = found
+    level = bump_level(commit_messages(f"{tag}..HEAD"))
+    if level == BumpLevel.NONE:
+        print(f"Tidak ada commit releasable sejak {tag} — fallback patch bump", file=sys.stderr)
+        level = BumpLevel.PATCH
     else:
-        print(
-            f"Tidak ada commit releasable sejak {tag} — fallback patch bump",
-            file=sys.stderr,
-        )
-        print(f"{major}.{minor}.{patch + 1}")
+        print(f"Level bump {level.name} sejak {tag}", file=sys.stderr)
+    print(version.bumped(level))
 
 
 if __name__ == "__main__":

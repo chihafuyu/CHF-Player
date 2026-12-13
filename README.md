@@ -92,6 +92,7 @@ pylint .github/scripts   # lint Python (butuh: pip install pylint)
 | ktlint (plugin) | 15.0.1 | Lint & format Kotlin (`ktlintCheck` / `ktlintFormat`) |
 | yamllint | 1.38.0 (CI) | Lint YAML di `.github` |
 | pylint | 4.1.2 (CI) | Lint Python di `.github/scripts` |
+| Python (scripts CI) | 3.15 | `.github/scripts` + tooling lokal; versi dipin di `.python-version` |
 
 `minSdk = 29` (Android 10), `targetSdk = compileSdk = 37` (Android 17).
 

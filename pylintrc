@@ -1,8 +1,12 @@
 # Pylint configuration for CHF Player (scripts in .github/scripts).
 # Mirrors the repo-wide 200-char line budget used by ktlint/yamllint.
 [MASTER]
-py-version = 3.11
+py-version = 3.15
 
 [FORMAT]
 max-line-length = 200
 indent-string = '    '
+
+[DESIGN]
+# ReleaseContext is a plain data carrier for the two release-notes templates.
+max-attributes = 12

@@ -19,6 +19,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: ".python-version"
+
       - name: Lint YAML (yamllint)
         run: |
           python3 -m pip install --quiet yamllint==1.38.0
