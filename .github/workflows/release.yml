@@ -1,0 +1,151 @@
+name: Release
+
+# Rilis dibuat dari tag versi, contoh: v1.0.0
+#   git tag v1.0.0 && git push origin v1.0.0
+# atau manual lewat Actions > Release > Run workflow (isi nomor versi).
+#
+# Hasil per rilis:
+#   - GitHub Release publik:  CHF Player vX.Y.Z            (APK release, signed bila secret ada)
+#   - GitHub Release debug:   CHF Player vX.Y.Z (Debug)    (prerelease, APK debug)
+# Keduanya berisi changelog dari riwayat commit sejak tag sebelumnya.
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Nomor versi rilis tanpa huruf v, contoh: 1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build APKs and publish GitHub Releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout (full history for changelog)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android platform 37.1
+        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+
+      - name: Determine version and tag
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Format versi tidak valid: '$VERSION' (harus x.y.z, contoh 1.0.0)"
+            exit 1
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          {
+            echo "VERSION=$VERSION"
+            echo "TAG=v$VERSION"
+            echo "DEBUG_TAG=v$VERSION-debug"
+            echo "VERSION_CODE=$VERSION_CODE"
+          } >> "$GITHUB_ENV"
+          echo "Version $VERSION (code $VERSION_CODE, tag v$VERSION)"
+
+      - name: Decode release keystore (if secrets configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "SIGNING_CONFIGURED=true"
+              echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+              echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "KEY_ALIAS=$KEY_ALIAS"
+              echo "KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Release signing keystore loaded."
+          else
+            echo "SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
+            echo "::warning::Secret signing belum dikonfigurasi — APK release akan UNSIGNED dan tidak bisa di-install. Lihat bagian Rilis di README."
+          fi
+
+      - name: Build debug + release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease \
+            -PappVersionName="$VERSION" -PappVersionCode="$VERSION_CODE" \
+            --stacktrace --no-daemon
+
+      - name: Prepare release assets (rename + checksums)
+        run: |
+          mkdir -p dist
+          DEBUG_APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n 1)
+          RELEASE_APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          if [ -z "$DEBUG_APK" ] || [ -z "$RELEASE_APK" ]; then
+            echo "::error::File APK tidak ditemukan"; exit 1
+          fi
+          cp "$DEBUG_APK" "dist/CHFPlayer_${VERSION}_debug_universal.apk"
+          cp "$RELEASE_APK" "dist/CHFPlayer_${VERSION}_release_universal.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh dist
+          cat dist/SHA256SUMS.txt
+
+      - name: Generate release notes with changelog
+        run: python3 .github/scripts/generate_release_notes.py
+
+      - name: Publish GitHub Releases (public + debug)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          publish_release() {
+            local tag="$1"; local title="$2"; local notes="$3"; local pre="$4"; shift 4
+            if gh release view "$tag" >/dev/null 2>&1; then
+              gh release upload "$tag" "$@" --clobber
+              if [ -n "$pre" ]; then
+                gh release edit "$tag" --title "$title" --notes-file "$notes" --prerelease
+              else
+                gh release edit "$tag" --title "$title" --notes-file "$notes"
+              fi
+            else
+              if [ -n "$pre" ]; then
+                gh release create "$tag" "$@" --title "$title" --notes-file "$notes" --target "$GITHUB_SHA" --prerelease
+              else
+                gh release create "$tag" "$@" --title "$title" --notes-file "$notes" --target "$GITHUB_SHA"
+              fi
+            fi
+          }
+          publish_release "$TAG" "CHF Player $TAG" "notes-release.md" "" \
+            "dist/CHFPlayer_${VERSION}_release_universal.apk" "dist/SHA256SUMS.txt"
+          publish_release "$DEBUG_TAG" "CHF Player $TAG (Debug)" "notes-debug.md" "prerelease" \
+            "dist/CHFPlayer_${VERSION}_debug_universal.apk" "dist/SHA256SUMS.txt"
+          echo "Published:" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Public: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Debug:  ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${DEBUG_TAG}" >> "$GITHUB_STEP_SUMMARY"

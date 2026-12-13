@@ -4,6 +4,15 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Version can be overridden by CI release workflow: -PappVersionName=1.2.3 -PappVersionCode=10203
+val appVersionName = (project.findProperty("appVersionName") as String?) ?: "1.0.0"
+val appVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 1
+
+// Release signing: from -P properties or environment variables (GitHub Actions secrets).
+val releaseKeystoreFile = (project.findProperty("keystoreFile") as String?)
+    ?: System.getenv("KEYSTORE_FILE")
+val hasReleaseSigning = !releaseKeystoreFile.isNullOrBlank()
+
 android {
     namespace = "com.chfplayer.app"
     // Latest AndroidX/Coil AARs require compileSdk 37.1+.
@@ -14,14 +23,31 @@ android {
         applicationId = "com.chfplayer.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
+    }
+
+    signingConfigs {
+        create("release") {
+            if (hasReleaseSigning) {
+                storeFile = file(releaseKeystoreFile!!)
+                storePassword = (project.findProperty("keystorePassword") as String?)
+                    ?: System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = (project.findProperty("keyAlias") as String?)
+                    ?: System.getenv("KEY_ALIAS")
+                keyPassword = (project.findProperty("keyPassword") as String?)
+                    ?: System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Sideload build: keep minification off so behavior is identical to debug.
-            isMinifyEnabled = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

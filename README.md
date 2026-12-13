@@ -9,16 +9,55 @@ streaming HLS dengan ganti server, subtitle multi-bahasa, PiP, riwayat tontonan
 
 ## Cara build
 
-### Lewat GitHub Actions (disarankan)
+### Lewat GitHub Releases (resmi)
 
-1. Push repo ini ke GitHub (branch `main`).
-2. Buka tab **Actions** → workflow **Build APK** akan jalan otomatis
-   (unit test + `assembleDebug`).
-3. Unduh artifact **`CHF-Player-debug-apk`** — isinya APK debug yang langsung
-   bisa di-install di Android 10–17.
+Push tag versi — atau jalankan workflow **Release** manual dari tab Actions:
 
-Workflow memakai action terbaru: `actions/checkout@v7`, `actions/setup-java@v6`,
-`android-actions/setup-android@v4`, `actions/upload-artifact@v7`.
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Workflow `release.yml` membuat **2 GitHub Release** per versi:
+
+| Rilis | Tag | Isi |
+|---|---|---|
+| Publik (utama) | `v1.0.0` | `CHFPlayer_1.0.0_release_universal.apk` — signed bila secret signing dikonfigurasi |
+| Debug (prerelease) | `v1.0.0-debug` | `CHFPlayer_1.0.0_debug_universal.apk` |
+
+Format nama: `<Aplikasi>_<versi>_<debug|release>_<arch>.apk`. `<arch>` selalu
+**universal** karena tidak ada ABI split — satu APK berisi native lib
+`arm64-v8a`, `armeabi-v7a`, `x86`, dan `x86_64`, jadi jalan di semua perangkat
+Android 10–17.
+
+Setiap halaman rilis berisi changelog yang digenerate dari riwayat commit sejak
+tag sebelumnya (dikelompokkan: Fitur Baru, Perbaikan, Dokumentasi, Build & CI),
+tabel unduhan, dan file `SHA256SUMS.txt`.
+
+#### Signing key (wajib agar APK release bisa di-install)
+
+Buat sekali keystore lalu simpan sebagai GitHub Secrets repo
+(Settings → Secrets and variables → Actions). **Jangan pernah commit file keystore**:
+
+```bash
+keytool -genkeypair -v -keystore chf-player-release.jks -alias chfplayer \
+  -keyalg RSA -keysize 2048 -validity 9125
+```
+
+| Secret | Isi |
+|---|---|
+| `KEYSTORE_BASE64` | Base64 dari file `.jks` |
+| `KEYSTORE_PASSWORD` | Password keystore |
+| `KEY_ALIAS` | Alias kunci (mis. `chfplayer`) |
+| `KEY_PASSWORD` | Password kunci |
+
+Encode ke base64 di PowerShell:
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("chf-player-release.jks"))`
+
+Tanpa secret ini APK release tetap dibuat tapi **unsigned** (tidak bisa
+di-install) dan workflow akan memberi warning. Workflow CI biasa
+(`android.yml`) hanya menjalankan unit test + build check — APK tidak lagi
+disimpan sebagai artifact.
 
 ### Lokal
 

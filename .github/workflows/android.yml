@@ -1,4 +1,4 @@
-name: Build APK
+name: CI
 
 on:
   push:
@@ -35,13 +35,7 @@ jobs:
       - name: Make wrapper executable
         run: chmod +x gradlew
 
-      - name: Run unit tests and build debug APK
+      # APK hanya dibuat untuk verifikasi build di CI (tidak disimpan sebagai artifact).
+      # Distribusi APK dilakukan lewat GitHub Releases — lihat release.yml.
+      - name: Run unit tests and build check (debug)
         run: ./gradlew testDebugUnitTest assembleDebug --stacktrace --no-daemon
-
-      - name: Upload debug APK artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: CHF-Player-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
