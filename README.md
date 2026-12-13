@@ -54,8 +54,14 @@ keytool -genkeypair -v -keystore chf-player-release.jks -alias chfplayer \
 | `KEY_ALIAS` | Alias kunci (mis. `chfplayer`) |
 | `KEY_PASSWORD` | Password kunci |
 
-Encode ke base64 di PowerShell:
-`[Convert]::ToBase64String([IO.File]::ReadAllBytes("chf-player-release.jks"))`
+Encode ke base64 di PowerShell (langsung ke clipboard):
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("chf-player-release.jks")) | Set-Clipboard`
+
+Paste seluruh isinya ke secret `KEYSTORE_BASE64` tanpa tambahan quotes/baris
+lain. File yang di-encode harus file `.jks` biner aslinya (~beberapa KB;
+kalau dibuka akan terlihat karakter acak) — bukan file teks/sertifikat hasil
+export. Secret yang terpotong/duplikat akan gagal validasi keystore di CI
+dengan pesan yang jelas.
 
 Tanpa secret ini APK release tetap dibuat tapi **unsigned** (tidak bisa
 di-install) dan workflow akan memberi warning. Workflow CI biasa
