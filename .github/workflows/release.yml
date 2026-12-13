@@ -9,7 +9,7 @@ name: Release
 #   - GitHub Release debug:   CHF Player vX.Y.Z (Debug)    (prerelease, APK debug)
 # Keduanya berisi changelog dari riwayat commit sejak tag sebelumnya.
 
-on:
+"on":
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"

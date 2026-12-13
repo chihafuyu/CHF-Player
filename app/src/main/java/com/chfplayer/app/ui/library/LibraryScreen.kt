@@ -45,12 +45,12 @@ import com.chfplayer.app.data.repository.MediaUi
 import com.chfplayer.app.ui.components.EmptyState
 import com.chfplayer.app.ui.components.MediaCard
 import com.chfplayer.app.ui.components.PosterImage
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -134,10 +134,15 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun HistoryRow(entry: HistoryEntry, onClick: () -> Unit, onRemove: () -> Unit) {
-    val dateText = remember(entry.updatedAt) {
-        SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")).format(Date(entry.updatedAt))
-    }
+private fun HistoryRow(
+    entry: HistoryEntry,
+    onClick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val dateText =
+        remember(entry.updatedAt) {
+            SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")).format(Date(entry.updatedAt))
+        }
     Row(
         Modifier
             .fillMaxWidth()
@@ -148,22 +153,24 @@ private fun HistoryRow(entry: HistoryEntry, onClick: () -> Unit, onRemove: () ->
     ) {
         PosterImage(
             url = entry.backdrop ?: entry.poster,
-            modifier = Modifier
-                .width(112.dp)
-                .height(64.dp)
-                .clip(RoundedCornerShape(8.dp)),
+            modifier =
+                Modifier
+                    .width(112.dp)
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(8.dp)),
         )
         Column(
             Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(entry.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val episodeText = buildString {
-                if (entry.season > 0) append("S${entry.season} ")
-                if (entry.episode > 0) append("E${entry.episode} ")
-                append(entry.type.uppercase())
-                append(" • ").append(dateText)
-            }
+            val episodeText =
+                buildString {
+                    if (entry.season > 0) append("S${entry.season} ")
+                    if (entry.episode > 0) append("E${entry.episode} ")
+                    append(entry.type.uppercase())
+                    append(" • ").append(dateText)
+                }
             Text(episodeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             LinearProgressIndicator(
                 progress = { entry.progressFraction },
@@ -176,13 +183,14 @@ private fun HistoryRow(entry: HistoryEntry, onClick: () -> Unit, onRemove: () ->
     }
 }
 
-private fun FavoriteEntry.toMediaUi() = MediaUi(
-    id = id,
-    title = title,
-    type = type,
-    poster = poster,
-    backdrop = backdrop,
-    rating = rating,
-    year = year,
-    overview = null,
-)
+private fun FavoriteEntry.toMediaUi() =
+    MediaUi(
+        id = id,
+        title = title,
+        type = type,
+        poster = poster,
+        backdrop = backdrop,
+        rating = rating,
+        year = year,
+        overview = null,
+    )

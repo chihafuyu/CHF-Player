@@ -65,7 +65,9 @@ Syarat: **JDK 17+** dan **Android SDK platform 37.1** (`platforms;android-37.1`,
 `build-tools;37.0.0`).
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug
+./gradlew ktlintCheck testDebugUnitTest assembleDebug
+./gradlew ktlintFormat   # auto-format kode Kotlin
+yamllint .github         # lint YAML workflow (butuh: pip install yamllint)
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -84,6 +86,8 @@ Syarat: **JDK 17+** dan **Android SDK platform 37.1** (`platforms;android-37.1`,
 | Coil 3 | 3.7.0 | Poster/backdrop |
 | OkHttp | 5.5.1 | Networking + failover mirror |
 | DataStore | 1.3.0 | Favorit & riwayat |
+| ktlint (plugin) | 15.0.1 | Lint & format Kotlin (`ktlintCheck` / `ktlintFormat`) |
+| yamllint | 1.38.0 (CI) | Lint YAML di `.github` |
 
 `minSdk = 29` (Android 10), `targetSdk = compileSdk = 37` (Android 17).
 
@@ -137,3 +141,35 @@ app/src/main/java/com/chfplayer/app/
 ## Lisensi
 
 [GNU GPL v3](LICENSE) — lihat file `LICENSE` untuk teks lengkapnya.
+
+## Disclaimer, Kredit & Hak Cipta
+
+CHF Player adalah client open-source untuk API pihak ketiga (frameXTV).
+Repositori ini **tidak meng-host konten media apa pun** — tidak ada film,
+episode, poster, atau subtitle yang disimpan di repo. Seluruh metadata dan
+stream diambil aplikasi pada saat runtime dari layanan yang berada di luar
+kendali maintainer.
+
+Pernyataan non-afiliasi lengkap (termasuk TMDB), tanggung jawab pengguna,
+dan proses pemberitahuan penghapusan DMCA untuk pemilik hak cipta ada di
+[DISCLAIMER.md](DISCLAIMER.md). Kredit dependensi open-source dan atribusi
+pihak ketiga ada di [CREDITS.md](CREDITS.md).
+
+> This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## Rilis otomatis (Semantic Release)
+
+Versi ditentukan otomatis dari pesan commit (Conventional Commits) setiap
+push ke `main` oleh semantic-release:
+
+| Commit | Versi berikutnya | Contoh |
+|---|---|---|
+| `feat:` | minor | `1.1.0` |
+| `fix:` / `perf:` | patch | `1.0.1` |
+| `feat!:` / `BREAKING CHANGE:` | mayor | `2.0.0` |
+| `docs:` / `chore:` / `ci:` / dll | tidak rilis | — |
+
+Setelah tag + GitHub Release dibuat, workflow APK otomatis mengisi kedua APK
+(release + debug) beserta changelog Morphe-style. Tag manual
+(`git tag v1.2.3 && git push origin v1.2.3`) tetap didukung. Format commit
+lengkap ada di [CONTRIBUTING.md](CONTRIBUTING.md).

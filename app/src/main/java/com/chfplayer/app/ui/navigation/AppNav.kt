@@ -15,13 +15,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chfplayer.app.AppContainer
 import com.chfplayer.app.PipState
 import com.chfplayer.app.ui.detail.DetailScreen
@@ -35,7 +35,10 @@ import com.chfplayer.app.ui.search.SearchScreen
 import com.chfplayer.app.ui.settings.AboutScreen
 import com.chfplayer.app.ui.settings.SettingsScreen
 
-private data class TopDestination(val route: String, val label: String)
+private data class TopDestination(
+    val route: String,
+    val label: String,
+)
 
 @Composable
 fun AppNav(container: AppContainer) {
@@ -44,12 +47,13 @@ fun AppNav(container: AppContainer) {
     val currentRoute = backStackEntry?.destination?.route
     val inPip by PipState.isInPip
 
-    val destinations = listOf(
-        TopDestination("home", "Beranda"),
-        TopDestination("search", "Cari"),
-        TopDestination("library", "Koleksi"),
-        TopDestination("settings", "Pengaturan"),
-    )
+    val destinations =
+        listOf(
+            TopDestination("home", "Beranda"),
+            TopDestination("search", "Cari"),
+            TopDestination("library", "Koleksi"),
+            TopDestination("settings", "Pengaturan"),
+        )
     val showBottomBar = !inPip && destinations.any { it.route == currentRoute }
 
     Scaffold(
@@ -69,12 +73,13 @@ fun AppNav(container: AppContainer) {
                             },
                             icon = {
                                 Icon(
-                                    imageVector = when (destination.route) {
-                                        "home" -> Icons.Filled.Home
-                                        "search" -> Icons.Filled.Search
-                                        "settings" -> Icons.Filled.Settings
-                                        else -> Icons.Filled.Favorite
-                                    },
+                                    imageVector =
+                                        when (destination.route) {
+                                            "home" -> Icons.Filled.Home
+                                            "search" -> Icons.Filled.Search
+                                            "settings" -> Icons.Filled.Settings
+                                            else -> Icons.Filled.Favorite
+                                        },
                                     contentDescription = destination.label,
                                 )
                             },
@@ -114,7 +119,7 @@ fun AppNav(container: AppContainer) {
                         navController.navigate(
                             "player/${entry.type}/${entry.id}" +
                                 "?season=${entry.season}&episode=${entry.episode}" +
-                                "&title=${Uri.encode(entry.title)}"
+                                "&title=${Uri.encode(entry.title)}",
                         )
                     },
                 )
@@ -145,10 +150,11 @@ fun AppNav(container: AppContainer) {
 
             composable(
                 route = "detail/{type}/{id}",
-                arguments = listOf(
-                    navArgument("type") { type = NavType.StringType },
-                    navArgument("id") { type = NavType.StringType },
-                ),
+                arguments =
+                    listOf(
+                        navArgument("type") { type = NavType.StringType },
+                        navArgument("id") { type = NavType.StringType },
+                    ),
             ) { entry ->
                 val type = entry.arguments?.getString("type").orEmpty()
                 val id = entry.arguments?.getString("id").orEmpty()
@@ -160,7 +166,7 @@ fun AppNav(container: AppContainer) {
                     onBack = { navController.popBackStack() },
                     onPlay = { season, episode, title ->
                         navController.navigate(
-                            "player/$type/$id?season=$season&episode=$episode&title=${Uri.encode(title)}"
+                            "player/$type/$id?season=$season&episode=$episode&title=${Uri.encode(title)}",
                         )
                     },
                     onOpenDetail = { item -> navController.navigate("detail/${item.type}/${item.id}") },
@@ -169,21 +175,36 @@ fun AppNav(container: AppContainer) {
 
             composable(
                 route = "player/{type}/{id}?season={season}&episode={episode}&title={title}",
-                arguments = listOf(
-                    navArgument("type") { type = NavType.StringType },
-                    navArgument("id") { type = NavType.StringType },
-                    navArgument("season") { type = NavType.IntType; defaultValue = 0 },
-                    navArgument("episode") { type = NavType.IntType; defaultValue = 0 },
-                    navArgument("title") { type = NavType.StringType; defaultValue = "" },
-                ),
+                arguments =
+                    listOf(
+                        navArgument("type") { type = NavType.StringType },
+                        navArgument("id") { type = NavType.StringType },
+                        navArgument("season") {
+                            type = NavType.IntType
+                            defaultValue = 0
+                        },
+                        navArgument("episode") {
+                            type = NavType.IntType
+                            defaultValue = 0
+                        },
+                        navArgument("title") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                    ),
             ) { entry ->
-                val args = PlayerArgs(
-                    id = entry.arguments?.getString("id").orEmpty(),
-                    type = entry.arguments?.getString("type").orEmpty(),
-                    title = entry.arguments?.getString("title")?.let { Uri.decode(it) }.orEmpty(),
-                    season = entry.arguments?.getInt("season") ?: 0,
-                    episode = entry.arguments?.getInt("episode") ?: 0,
-                )
+                val args =
+                    PlayerArgs(
+                        id = entry.arguments?.getString("id").orEmpty(),
+                        type = entry.arguments?.getString("type").orEmpty(),
+                        title =
+                            entry.arguments
+                                ?.getString("title")
+                                ?.let { Uri.decode(it) }
+                                .orEmpty(),
+                        season = entry.arguments?.getInt("season") ?: 0,
+                        episode = entry.arguments?.getInt("episode") ?: 0,
+                    )
                 PlayerScreen(
                     repo = container.repository,
                     store = container.store,

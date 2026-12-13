@@ -32,7 +32,11 @@ import coil3.compose.AsyncImage
 import com.chfplayer.app.data.repository.MediaUi
 
 @Composable
-fun PosterImage(url: String?, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+fun PosterImage(
+    url: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
         if (!url.isNullOrBlank()) {
             AsyncImage(
@@ -46,18 +50,24 @@ fun PosterImage(url: String?, modifier: Modifier = Modifier, contentScale: Conte
 }
 
 @Composable
-fun MediaCard(item: MediaUi, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun MediaCard(
+    item: MediaUi,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable { onClick() },
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(12.dp))
+                .clickable { onClick() },
     ) {
         PosterImage(
             url = item.poster,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(12.dp)),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f)
+                    .clip(RoundedCornerShape(12.dp)),
         )
         Text(
             text = item.title,
@@ -99,11 +109,15 @@ fun MediaCard(item: MediaUi, onClick: () -> Unit, modifier: Modifier = Modifier)
 }
 
 @Composable
-fun SectionHeader(title: String, onSeeAll: (() -> Unit)? = null) {
+fun SectionHeader(
+    title: String,
+    onSeeAll: (() -> Unit)? = null,
+) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -113,17 +127,21 @@ fun SectionHeader(title: String, onSeeAll: (() -> Unit)? = null) {
                 text = "Lihat Semua",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSeeAll() }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSeeAll() }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
     }
 }
 
 @Composable
-fun LoadingState(modifier: Modifier = Modifier, message: String? = null) {
+fun LoadingState(
+    modifier: Modifier = Modifier,
+    message: String? = null,
+) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             CircularProgressIndicator()
@@ -135,7 +153,11 @@ fun LoadingState(modifier: Modifier = Modifier, message: String? = null) {
 }
 
 @Composable
-fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun ErrorState(
+    message: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -155,7 +177,10 @@ fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifi
 }
 
 @Composable
-fun EmptyState(message: String, modifier: Modifier = Modifier) {
+fun EmptyState(
+    message: String,
+    modifier: Modifier = Modifier,
+) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
             text = message,

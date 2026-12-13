@@ -11,12 +11,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelsTest {
-
     private val json = FramexClient().json
 
     @Test
     fun parsesHomeResponse() {
-        val body = """
+        val body =
+            """
             {
               "success": true,
               "timestamp": 1797142764,
@@ -30,23 +30,35 @@ class ModelsTest {
                 "airing_anime": {"success":false,"page":0,"totalPages":0,"totalResults":0,"results":[]}
               }
             }
-        """.trimIndent()
+            """.trimIndent()
         val dto = json.decodeFromString<HomeDto>(body)
         assertEquals("603", dto.hero?.id)
         assertEquals("The Matrix", dto.hero?.title)
-        assertEquals(1, dto.rails?.trending_movies?.results?.size)
-        assertTrue(dto.rails?.airing_anime?.results.isNullOrEmpty())
+        assertEquals(
+            1,
+            dto.rails
+                ?.trending_movies
+                ?.results
+                ?.size,
+        )
+        assertTrue(
+            dto.rails
+                ?.airing_anime
+                ?.results
+                .isNullOrEmpty(),
+        )
     }
 
     @Test
     fun parsesAnimeSearchItemWithSynopsis() {
-        val body = """
+        val body =
+            """
             {"success":true,"page":1,"totalPages":8,"totalResults":38,"results":[
               {"id":"1735","title":"Naruto: Shippuden","type":"anime","year":"2007",
                "poster":"https://media.kitsu.app/p.jpg","backdrop":"https://media.kitsu.app/b.jpg",
                "rating":"8.4","genres":["Action"],"synopsis":"Sequel."}
             ]}
-        """.trimIndent()
+            """.trimIndent()
         val dto = json.decodeFromString<RailDto>(body)
         val item = dto.results.single()
         assertEquals("1735", item.id)
@@ -56,13 +68,14 @@ class ModelsTest {
 
     @Test
     fun parsesStreamResponse() {
-        val body = """
+        val body =
+            """
             {"success":true,"provider":"electro_dragon",
              "sources":[{"url":"https://proxy.example/master.m3u8","quality":"auto","type":"hls",
                           "server":"Electro Dragon I","skipProxy":true}],
              "subtitles":[{"lang":"es","url":"https://subs.example/a.srt"}],
              "alternates":["royal_champion"]}
-        """.trimIndent()
+            """.trimIndent()
         val dto = json.decodeFromString<StreamDto>(body)
         assertEquals("electro_dragon", dto.provider)
         assertEquals(1, dto.sources?.size)

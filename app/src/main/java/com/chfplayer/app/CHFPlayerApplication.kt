@@ -10,7 +10,9 @@ class CHFPlayerApplication : Application() {
     val container: AppContainer by lazy { AppContainer(this) }
 }
 
-class AppContainer(context: Context) {
+class AppContainer(
+    context: Context,
+) {
     val apiClient = FramexClient()
     val repository = MediaRepository(apiClient)
     val store = LocalStore(context)

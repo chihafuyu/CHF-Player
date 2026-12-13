@@ -56,7 +56,9 @@ data class PlayerSettings(
 )
 
 /** Favorites + watch history + settings in DataStore (JSON blobs). No account, all local. */
-class LocalStore(context: Context) {
+class LocalStore(
+    context: Context,
+) {
     private val appContext = context.applicationContext
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -64,21 +66,24 @@ class LocalStore(context: Context) {
     private val historyKey = stringPreferencesKey("history_json")
     private val settingsKey = stringPreferencesKey("settings_json")
 
-    val favorites: Flow<List<FavoriteEntry>> = appContext.dataStore.data
-        .catch { emit(emptyPreferences()) }
-        .map { prefs -> decodeList(prefs[favoritesKey]) }
+    val favorites: Flow<List<FavoriteEntry>> =
+        appContext.dataStore.data
+            .catch { emit(emptyPreferences()) }
+            .map { prefs -> decodeList(prefs[favoritesKey]) }
 
-    val history: Flow<List<HistoryEntry>> = appContext.dataStore.data
-        .catch { emit(emptyPreferences()) }
-        .map { prefs -> decodeList(prefs[historyKey]) }
+    val history: Flow<List<HistoryEntry>> =
+        appContext.dataStore.data
+            .catch { emit(emptyPreferences()) }
+            .map { prefs -> decodeList(prefs[historyKey]) }
 
-    val settings: Flow<PlayerSettings> = appContext.dataStore.data
-        .catch { emit(emptyPreferences()) }
-        .map { prefs ->
-            prefs[settingsKey]?.let { raw ->
-                runCatching { json.decodeFromString<PlayerSettings>(raw) }.getOrDefault(PlayerSettings())
-            } ?: PlayerSettings()
-        }
+    val settings: Flow<PlayerSettings> =
+        appContext.dataStore.data
+            .catch { emit(emptyPreferences()) }
+            .map { prefs ->
+                prefs[settingsKey]?.let { raw ->
+                    runCatching { json.decodeFromString<PlayerSettings>(raw) }.getOrDefault(PlayerSettings())
+                } ?: PlayerSettings()
+            }
 
     suspend fun saveSettings(newSettings: PlayerSettings) {
         appContext.dataStore.edit { it[settingsKey] = json.encodeToString(newSettings) }
@@ -88,8 +93,10 @@ class LocalStore(context: Context) {
         appContext.dataStore.edit { it.remove(favoritesKey) }
     }
 
-    suspend fun isFavorite(id: String, type: String): Boolean =
-        currentFavorites().any { it.id == id && it.type == type }
+    suspend fun isFavorite(
+        id: String,
+        type: String,
+    ): Boolean = currentFavorites().any { it.id == id && it.type == type }
 
     /** Returns true if [entry] is now a favorite, false if it was removed. */
     suspend fun toggleFavorite(entry: FavoriteEntry): Boolean {
@@ -97,14 +104,16 @@ class LocalStore(context: Context) {
         appContext.dataStore.edit { prefs ->
             val current = decodeList<FavoriteEntry>(prefs[favoritesKey])
             val exists = current.any { it.id == entry.id && it.type == entry.type }
-            val next = if (exists) {
-                nowFavorite = false
-                current.filterNot { it.id == entry.id && it.type == entry.type }
-            } else {
-                nowFavorite = true
-                (listOf(entry.copy(updatedAt = System.currentTimeMillis())) + current)
-                    .sortedByDescending { it.updatedAt }.take(MAX_FAVORITES)
-            }
+            val next =
+                if (exists) {
+                    nowFavorite = false
+                    current.filterNot { it.id == entry.id && it.type == entry.type }
+                } else {
+                    nowFavorite = true
+                    (listOf(entry.copy(updatedAt = System.currentTimeMillis())) + current)
+                        .sortedByDescending { it.updatedAt }
+                        .take(MAX_FAVORITES)
+                }
             prefs[favoritesKey] = json.encodeToString(next)
         }
         return nowFavorite
@@ -116,15 +125,22 @@ class LocalStore(context: Context) {
         if (entry.positionMs < 5_000) return
         appContext.dataStore.edit { prefs ->
             val current = decodeList<HistoryEntry>(prefs[historyKey])
-            val next = (listOf(entry.copy(updatedAt = System.currentTimeMillis())) +
-                current.filterNot { it.key == entry.key })
-                .sortedByDescending { it.updatedAt }.take(MAX_HISTORY)
+            val next =
+                (
+                    listOf(entry.copy(updatedAt = System.currentTimeMillis())) +
+                        current.filterNot { it.key == entry.key }
+                ).sortedByDescending { it.updatedAt }
+                    .take(MAX_HISTORY)
             prefs[historyKey] = json.encodeToString(next)
         }
     }
 
-    suspend fun progressFor(id: String, type: String, season: Int, episode: Int): HistoryEntry? =
-        currentHistory().firstOrNull { it.id == id && it.type == type && it.season == season && it.episode == episode }
+    suspend fun progressFor(
+        id: String,
+        type: String,
+        season: Int,
+        episode: Int,
+    ): HistoryEntry? = currentHistory().firstOrNull { it.id == id && it.type == type && it.season == season && it.episode == episode }
 
     suspend fun removeHistory(entryKey: String) {
         appContext.dataStore.edit { prefs ->
@@ -137,17 +153,20 @@ class LocalStore(context: Context) {
         appContext.dataStore.edit { it.remove(historyKey) }
     }
 
-    private suspend fun currentFavorites(): List<FavoriteEntry> =
-        decodeList(appContext.dataStore.data.first()[favoritesKey])
+    private suspend fun currentFavorites(): List<FavoriteEntry> = decodeList(appContext.dataStore.data.first()[favoritesKey])
 
-    private suspend fun currentHistory(): List<HistoryEntry> =
-        decodeList(appContext.dataStore.data.first()[historyKey])
+    private suspend fun currentHistory(): List<HistoryEntry> = decodeList(appContext.dataStore.data.first()[historyKey])
 
     private inline fun <reified T> decodeList(raw: String?): List<T> =
-        if (raw.isNullOrBlank()) emptyList()
-        else runCatching { json.decodeFromString<List<T>>(raw) }.getOrDefault(emptyList())
+        if (raw.isNullOrBlank()) {
+            emptyList()
+        } else {
+            runCatching { json.decodeFromString<List<T>>(raw) }.getOrDefault(emptyList())
+        }
 
-    private fun emptyPreferences(): Preferences = androidx.datastore.preferences.core.emptyPreferences()
+    private fun emptyPreferences(): Preferences =
+        androidx.datastore.preferences.core
+            .emptyPreferences()
 
     private companion object {
         const val MAX_FAVORITES = 200

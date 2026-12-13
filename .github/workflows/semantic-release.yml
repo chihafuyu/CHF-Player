@@ -1,0 +1,60 @@
+name: Semantic Release
+
+# Rilis otomatis mengikuti Semantic Versioning dari pesan commit (conventional commits):
+#   feat: ...            -> minor (1.1.0)
+#   fix: ... / perf: ... -> patch (1.0.1)
+#   BREAKING CHANGE: ... -> major (2.0.0)
+#   docs/chore/ci/...    -> tidak rilis
+#
+# Alur: push ke main -> semantic-release membuat tag vX.Y.Z + GitHub Release
+# -> workflow release.yml dipicu via workflow_dispatch untuk mengisi APK,
+# checksum, dan changelog bergaya Morphe ke rilis tersebut.
+# Tag manual (git push origin v1.2.3) tetap didukung release.yml seperti biasa.
+
+"on":
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "LICENSE"
+      - ".github/dependabot.yml"
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: semantic-release
+  cancel-in-progress: false
+
+jobs:
+  semantic-release:
+    name: Determine version and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout (full history for commit analysis)
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Semantic Release
+        id: semantic
+        uses: cycjimmy/semantic-release-action@v8
+        with:
+          skip_npm_plugin: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trigger APK release workflow (release.yml)
+        if: steps.semantic.outputs.new_release_published == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "New version: ${{ steps.semantic.outputs.new_release_version }}"
+          gh workflow run release.yml -f version="${{ steps.semantic.outputs.new_release_version }}"
+          echo "APK build triggered. Pantau di tab Actions > Release." >> "$GITHUB_STEP_SUMMARY"

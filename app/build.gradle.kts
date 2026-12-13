@@ -2,6 +2,11 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ktlint)
+}
+
+ktlint {
+    android = true
 }
 
 // Version can be overridden by CI release workflow: -PappVersionName=1.2.3 -PappVersionCode=10203
@@ -9,8 +14,9 @@ val appVersionName = (project.findProperty("appVersionName") as String?) ?: "1.0
 val appVersionCode = (project.findProperty("appVersionCode") as? String)?.toIntOrNull() ?: 1
 
 // Release signing: from -P properties or environment variables (GitHub Actions secrets).
-val releaseKeystoreFile = (project.findProperty("keystoreFile") as String?)
-    ?: System.getenv("KEYSTORE_FILE")
+val releaseKeystoreFile =
+    (project.findProperty("keystoreFile") as String?)
+        ?: System.getenv("KEYSTORE_FILE")
 val hasReleaseSigning = !releaseKeystoreFile.isNullOrBlank()
 
 android {
@@ -50,7 +56,7 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }

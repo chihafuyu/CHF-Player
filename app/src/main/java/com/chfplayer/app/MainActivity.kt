@@ -18,7 +18,6 @@ object PipState {
 }
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -34,8 +33,10 @@ class MainActivity : ComponentActivity() {
         super.onUserLeaveHint()
         if (PipState.activePlayer.value) {
             try {
-                val params = android.app.PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
+                val params =
+                    android.app.PictureInPictureParams
+                        .Builder()
+                        .setAspectRatio(Rational(16, 9))
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     params.setSeamlessResizeEnabled(true)
                 }

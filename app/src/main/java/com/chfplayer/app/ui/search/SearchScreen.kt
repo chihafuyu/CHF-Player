@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,8 +60,9 @@ data class SearchUiState(
     val searched: Boolean = false,
 )
 
-class SearchViewModel(private val repo: MediaRepository) : ViewModel() {
-
+class SearchViewModel(
+    private val repo: MediaRepository,
+) : ViewModel() {
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
     private var searchJob: Job? = null
@@ -70,15 +70,16 @@ class SearchViewModel(private val repo: MediaRepository) : ViewModel() {
     fun onQueryChange(value: String) {
         _state.update { it.copy(query = value) }
         searchJob?.cancel()
-        searchJob = viewModelScope.launch {
-            delay(450)
-            val q = _state.value.query.trim()
-            if (q.isBlank()) {
-                _state.update { it.copy(items = emptyList(), searched = false, error = null) }
-            } else {
-                runSearch(reset = true)
+        searchJob =
+            viewModelScope.launch {
+                delay(450)
+                val q = _state.value.query.trim()
+                if (q.isBlank()) {
+                    _state.update { it.copy(items = emptyList(), searched = false, error = null) }
+                } else {
+                    runSearch(reset = true)
+                }
             }
-        }
     }
 
     fun onTypeChange(type: String) {
@@ -117,8 +118,13 @@ class SearchViewModel(private val repo: MediaRepository) : ViewModel() {
         try {
             val (newItems, totalPages) = fetchPage(q, s.type, targetPage)
             _state.update { current ->
-                val merged = if (reset) newItems else (current.items + newItems)
-                    .distinctBy { "${it.type}:${it.id}" }
+                val merged =
+                    if (reset) {
+                        newItems
+                    } else {
+                        (current.items + newItems)
+                            .distinctBy { "${it.type}:${it.id}" }
+                    }
                 current.copy(
                     items = merged,
                     page = targetPage,
@@ -140,8 +146,12 @@ class SearchViewModel(private val repo: MediaRepository) : ViewModel() {
         }
     }
 
-    private suspend fun fetchPage(query: String, type: String, page: Int): Pair<List<MediaUi>, Int> {
-        return when (type) {
+    private suspend fun fetchPage(
+        query: String,
+        type: String,
+        page: Int,
+    ): Pair<List<MediaUi>, Int> =
+        when (type) {
             "anime" -> repo.search(query, "anime", page).let { it.items to it.totalPages }
             "movie", "tv" -> repo.search(query, type, page).let { it.items to it.totalPages }
             else -> {
@@ -150,12 +160,12 @@ class SearchViewModel(private val repo: MediaRepository) : ViewModel() {
                 (movies.items + series.items) to maxOf(movies.totalPages, series.totalPages)
             }
         }
-    }
 
     companion object {
-        fun factory(repo: MediaRepository): ViewModelProvider.Factory = viewModelFactory {
-            initializer { SearchViewModel(repo) }
-        }
+        fun factory(repo: MediaRepository): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer { SearchViewModel(repo) }
+            }
     }
 }
 
@@ -164,17 +174,22 @@ fun SearchScreen(
     repo: MediaRepository,
     onOpenDetail: (MediaUi) -> Unit,
 ) {
-    val vm: SearchViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = SearchViewModel.factory(repo))
+    val vm: SearchViewModel =
+        androidx.lifecycle.viewmodel.compose
+            .viewModel(factory = SearchViewModel.factory(repo))
     val state by vm.state.collectAsState()
     val gridState = rememberLazyGridState()
 
     LaunchedEffect(gridState, state.items.size) {
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-            .collect { lastVisible ->
-                if (lastVisible >= 0 && lastVisible >= state.items.lastIndex - 6 && state.items.isNotEmpty()) {
-                    vm.loadMore()
-                }
+        snapshotFlow {
+            gridState.layoutInfo.visibleItemsInfo
+                .lastOrNull()
+                ?.index ?: -1
+        }.collect { lastVisible ->
+            if (lastVisible >= 0 && lastVisible >= state.items.lastIndex - 6 && state.items.isNotEmpty()) {
+                vm.loadMore()
             }
+        }
     }
 
     Column(
@@ -196,9 +211,10 @@ fun SearchScreen(
                 }
             },
             singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
         )
 
         val types = listOf("all" to "Semua", "movie" to "Film", "tv" to "Series", "anime" to "Anime")

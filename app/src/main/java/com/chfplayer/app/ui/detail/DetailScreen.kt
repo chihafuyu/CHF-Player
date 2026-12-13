@@ -31,8 +31,8 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,21 +79,26 @@ class DetailViewModel(
     private val store: LocalStore,
     private val item: MediaUi,
 ) : ViewModel() {
-
     sealed interface UiState {
         data object Loading : UiState
+
         data class Success(
             val detail: DetailUi,
             val isFavorite: Boolean,
             val resume: HistoryEntry?,
         ) : UiState
-        data class Error(val message: String) : UiState
+
+        data class Error(
+            val message: String,
+        ) : UiState
     }
 
     private val _state = MutableStateFlow<UiState>(UiState.Loading)
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -101,8 +106,10 @@ class DetailViewModel(
             try {
                 val detail = repo.details(item)
                 val fav = store.isFavorite(item.id, item.type)
-                val resume = store.history.first()
-                    .firstOrNull { it.id == item.id && it.type == item.type }
+                val resume =
+                    store.history
+                        .first()
+                        .firstOrNull { it.id == item.id && it.type == item.type }
                 _state.value = UiState.Success(detail, fav, resume)
             } catch (e: Exception) {
                 _state.value = UiState.Error("Gagal memuat detail. (${e.message ?: "error"})")
@@ -113,29 +120,45 @@ class DetailViewModel(
     fun toggleFavorite() {
         val current = _state.value as? UiState.Success ?: return
         viewModelScope.launch {
-            val nowFavorite = store.toggleFavorite(
-                FavoriteEntry(
-                    id = item.id,
-                    type = item.type,
-                    title = current.detail.title,
-                    poster = current.detail.poster,
-                    backdrop = current.detail.backdrop,
-                    year = current.detail.year,
-                    rating = current.detail.rating,
+            val nowFavorite =
+                store.toggleFavorite(
+                    FavoriteEntry(
+                        id = item.id,
+                        type = item.type,
+                        title = current.detail.title,
+                        poster = current.detail.poster,
+                        backdrop = current.detail.backdrop,
+                        year = current.detail.year,
+                        rating = current.detail.rating,
+                    ),
                 )
-            )
             _state.value = current.copy(isFavorite = nowFavorite)
         }
     }
 
     companion object {
-        fun factory(repo: MediaRepository, store: LocalStore, id: String, type: String): ViewModelProvider.Factory =
+        fun factory(
+            repo: MediaRepository,
+            store: LocalStore,
+            id: String,
+            type: String,
+        ): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
                     DetailViewModel(
                         repo = repo,
                         store = store,
-                        item = MediaUi(id = id, title = "", type = type, poster = null, backdrop = null, rating = null, year = null, overview = null),
+                        item =
+                            MediaUi(
+                                id = id,
+                                title = "",
+                                type = type,
+                                poster = null,
+                                backdrop = null,
+                                rating = null,
+                                year = null,
+                                overview = null,
+                            ),
                     )
                 }
             }
@@ -157,13 +180,14 @@ fun DetailScreen(
     when (val s = state) {
         is DetailViewModel.UiState.Loading -> LoadingState(message = "Memuat detail…")
         is DetailViewModel.UiState.Error -> ErrorState(message = s.message, onRetry = { vm.load() })
-        is DetailViewModel.UiState.Success -> DetailContent(
-            success = s,
-            onBack = onBack,
-            onToggleFavorite = { vm.toggleFavorite() },
-            onPlay = onPlay,
-            onOpenDetail = onOpenDetail,
-        )
+        is DetailViewModel.UiState.Success ->
+            DetailContent(
+                success = s,
+                onBack = onBack,
+                onToggleFavorite = { vm.toggleFavorite() },
+                onPlay = onPlay,
+                onOpenDetail = onOpenDetail,
+            )
     }
 }
 
@@ -206,23 +230,25 @@ private fun DetailContent(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.45f),
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.background,
-                            ),
+                            colors =
+                                listOf(
+                                    Color.Black.copy(alpha = 0.45f),
+                                    Color.Transparent,
+                                    MaterialTheme.colorScheme.background,
+                                ),
                             startY = 0f,
                             endY = 900f,
-                        )
-                    )
+                        ),
+                    ),
             )
             IconButton(
                 onClick = onBack,
-                modifier = Modifier
-                    .statusBarsPadding()
-                    .padding(12.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.5f)),
+                modifier =
+                    Modifier
+                        .statusBarsPadding()
+                        .padding(12.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.5f)),
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
@@ -237,24 +263,31 @@ private fun DetailContent(
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PosterImage(
                     url = detail.poster,
-                    modifier = Modifier
-                        .width(112.dp)
-                        .height(168.dp)
-                        .clip(RoundedCornerShape(12.dp)),
+                    modifier =
+                        Modifier
+                            .width(112.dp)
+                            .height(168.dp)
+                            .clip(RoundedCornerShape(12.dp)),
                 )
                 Column(
                     Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(detail.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    val meta = listOfNotNull(detail.year, detail.releaseDate?.take(10), detail.runtimeText)
-                        .joinToString(" • ")
+                    val meta =
+                        listOfNotNull(detail.year, detail.releaseDate?.take(10), detail.runtimeText)
+                            .joinToString(" • ")
                     if (meta.isNotBlank()) {
                         Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (!detail.rating.isNullOrBlank()) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(16.dp),
+                            )
                             Text(detail.rating, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
@@ -272,11 +305,12 @@ private fun DetailContent(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = { playSelected() }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    val label = when {
-                        success.resume != null && season == null -> "Lanjutkan"
-                        season != null -> "Putar S${season.number} E$selectedEpisode"
-                        else -> "Putar Sekarang"
-                    }
+                    val label =
+                        when {
+                            success.resume != null && season == null -> "Lanjutkan"
+                            season != null -> "Putar S${season.number} E$selectedEpisode"
+                            else -> "Putar Sekarang"
+                        }
                     Text(label)
                 }
                 FilledTonalButton(onClick = onToggleFavorite) {
@@ -295,23 +329,30 @@ private fun DetailContent(
                     text = "Terakhir ditonton: $seasonLabel$episodeLabel (${(resume.progressFraction * 100).toInt()}%)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onPlay(resume.season, resume.episode, detail.title) }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { onPlay(resume.season, resume.episode, detail.title) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                 )
             }
 
             detail.overview?.takeIf { it.isNotBlank() }?.let { overview ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(overview, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        overview,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = if (expanded) Int.MAX_VALUE else 4,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Text(
                         text = if (expanded) "Tutup" else "Selengkapnya",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clickable { expanded = !expanded }
-                            .padding(vertical = 4.dp),
+                        modifier =
+                            Modifier
+                                .clickable { expanded = !expanded }
+                                .padding(vertical = 4.dp),
                     )
                 }
             }
@@ -323,7 +364,10 @@ private fun DetailContent(
                         items(detail.seasons.withIndex().toList(), key = { it.value.number }) { (index, s) ->
                             FilterChip(
                                 selected = index == selectedSeasonIndex,
-                                onClick = { selectedSeasonIndex = index; selectedEpisode = 1 },
+                                onClick = {
+                                    selectedSeasonIndex = index
+                                    selectedEpisode = 1
+                                },
                                 label = { Text(s.title) },
                             )
                         }
@@ -336,10 +380,11 @@ private fun DetailContent(
                 )
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 56.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(176.dp)
-                        .border(0.dp, Color.Transparent),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .height(176.dp)
+                            .border(0.dp, Color.Transparent),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -352,7 +397,14 @@ private fun DetailContent(
                             Text(
                                 text = if (selectedEpisode == ep) "E$ep ✓" else "E$ep",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (selectedEpisode == ep) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                color =
+                                    if (selectedEpisode ==
+                                        ep
+                                    ) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                             )
                         }
                     }
@@ -366,13 +418,20 @@ private fun DetailContent(
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp)) {
                             PosterImage(
                                 url = person.profile,
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape),
+                                modifier =
+                                    Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape),
                             )
                             Text(person.name, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             person.character?.let {
-                                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
                     }

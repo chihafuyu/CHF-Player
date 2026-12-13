@@ -1,0 +1,13 @@
+extends: default
+
+rules:
+  # GitHub Actions workflows conventionally omit the "---" document start.
+  document-start: disable
+  # Workflow shell steps legitimately exceed 80 chars.
+  line-length:
+    max: 200
+    allow-non-breakable-words: true
+  indentation:
+    spaces: consistent
+  new-lines:
+    type: unix

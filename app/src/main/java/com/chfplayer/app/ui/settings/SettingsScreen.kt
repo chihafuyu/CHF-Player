@@ -47,7 +47,10 @@ import com.chfplayer.app.data.local.PlayerSettings
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(store: LocalStore, onOpenAbout: () -> Unit) {
+fun SettingsScreen(
+    store: LocalStore,
+    onOpenAbout: () -> Unit,
+) {
     val settings by store.settings.collectAsState(initial = PlayerSettings())
     val scope = rememberCoroutineScope()
     var pendingClear by remember { mutableStateOf<String?>(null) }
@@ -75,19 +78,19 @@ fun SettingsScreen(store: LocalStore, onOpenAbout: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
-        val languages = listOf(
-            "id" to "Bahasa Indonesia",
-            "en" to "English",
-            "" to "Otomatis (ikuti server)",
-        )
+        val languages =
+            listOf(
+                "id" to "Bahasa Indonesia",
+                "en" to "English",
+                "" to "Otomatis (ikuti server)",
+            )
         languages.forEach { (value, label) ->
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clickable {
                         scope.launch { store.saveSettings(settings.copy(preferredSubtitleLanguage = value)) }
-                    }
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    }.padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -168,8 +171,11 @@ fun SettingsScreen(store: LocalStore, onOpenAbout: () -> Unit) {
             title = { Text(if (isHistory) "Hapus riwayat tontonan?" else "Hapus favorit?") },
             text = {
                 Text(
-                    if (isHistory) "Semua progres resume tontonan akan dihapus permanen dari perangkat ini."
-                    else "Semua judul favorit akan dihapus permanen dari perangkat ini."
+                    if (isHistory) {
+                        "Semua progres resume tontonan akan dihapus permanen dari perangkat ini."
+                    } else {
+                        "Semua judul favorit akan dihapus permanen dari perangkat ini."
+                    },
                 )
             },
             confirmButton = {
@@ -202,7 +208,11 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun DangerRow(title: String, subtitle: String, onClick: () -> Unit) {
+private fun DangerRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -226,10 +236,11 @@ private fun DangerRow(title: String, subtitle: String, onClick: () -> Unit) {
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val versionName = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
-            .getOrNull() ?: "1.0.0"
-    }
+    val versionName =
+        remember {
+            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+                .getOrNull() ?: "1.0.0"
+        }
     var showLicense by remember { mutableStateOf(false) }
 
     Column(
@@ -289,6 +300,11 @@ fun AboutScreen(onBack: () -> Unit) {
 
         AboutRow("Sumber data", "frameXTV API\ndengan metadata poster TMDB")
         AboutRow(
+            "Atribusi TMDB",
+            "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+        )
+        AboutRow("API pihak ketiga", "frameXTV — tidak berafiliasi")
+        AboutRow(
             "API mirror",
             "api.framextv.tech\n(failover: .fun / .xyz / .pro / .cc)",
         )
@@ -313,8 +329,9 @@ fun AboutScreen(onBack: () -> Unit) {
         AboutRow("Pemutar", "Media3 ExoPlayer (HLS)")
 
         Text(
-            "Proyek open-source komunitas untuk tujuan pembelajaran. Video diputar " +
-                "dari API pihak ketiga — hormati hak cipta pemilik konten.",
+            "Proyek open-source komunitas untuk tujuan pembelajaran. Aplikasi ini " +
+                "tidak meng-hosting konten apa pun; video diputar dari API pihak ketiga. " +
+                "Tidak berafiliasi dengan frameXTV maupun TMDB — hormati hak cipta pemilik konten.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -350,7 +367,10 @@ fun AboutScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun AboutRow(label: String, value: String) {
+private fun AboutRow(
+    label: String,
+    value: String,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -363,9 +383,10 @@ private fun AboutRow(label: String, value: String) {
             value,
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.End,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 24.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .padding(start = 24.dp),
         )
     }
 }

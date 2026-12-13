@@ -64,18 +64,27 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class HomeViewModel(private val repo: MediaRepository) : ViewModel() {
-
+class HomeViewModel(
+    private val repo: MediaRepository,
+) : ViewModel() {
     sealed interface UiState {
         data object Loading : UiState
-        data class Success(val data: HomeData) : UiState
-        data class Error(val message: String) : UiState
+
+        data class Success(
+            val data: HomeData,
+        ) : UiState
+
+        data class Error(
+            val message: String,
+        ) : UiState
     }
 
     private val _state = MutableStateFlow<UiState>(UiState.Loading)
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+    }
 
     fun load(forceRefresh: Boolean = false) {
         viewModelScope.launch {
@@ -89,9 +98,10 @@ class HomeViewModel(private val repo: MediaRepository) : ViewModel() {
     }
 
     companion object {
-        fun factory(repo: MediaRepository): ViewModelProvider.Factory = viewModelFactory {
-            initializer { HomeViewModel(repo) }
-        }
+        fun factory(repo: MediaRepository): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer { HomeViewModel(repo) }
+            }
     }
 }
 
@@ -105,12 +115,13 @@ fun HomeScreen(
     when (val s = state) {
         is HomeViewModel.UiState.Loading -> LoadingState(message = "Memuat beranda…")
         is HomeViewModel.UiState.Error -> ErrorState(message = s.message, onRetry = { viewModel.load(forceRefresh = true) })
-        is HomeViewModel.UiState.Success -> HomeContent(
-            data = s.data,
-            onOpenDetail = onOpenDetail,
-            onOpenRail = onOpenRail,
-            onRefresh = { viewModel.load(forceRefresh = true) },
-        )
+        is HomeViewModel.UiState.Success ->
+            HomeContent(
+                data = s.data,
+                onOpenDetail = onOpenDetail,
+                onOpenRail = onOpenRail,
+                onRefresh = { viewModel.load(forceRefresh = true) },
+            )
     }
 }
 
@@ -146,12 +157,13 @@ private fun HomeContent(
         // Refresh button floating over the hero (top-end, below status bar).
         IconButton(
             onClick = onRefresh,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(8.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.45f)),
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(8.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.45f)),
         ) {
             Icon(Icons.Filled.Refresh, contentDescription = "Muat ulang", tint = Color.White)
         }
@@ -160,7 +172,10 @@ private fun HomeContent(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HeroCarousel(heroes: List<MediaUi>, onOpenDetail: (MediaUi) -> Unit) {
+private fun HeroCarousel(
+    heroes: List<MediaUi>,
+    onOpenDetail: (MediaUi) -> Unit,
+) {
     val pagerState = rememberPagerState(pageCount = { heroes.size })
     LaunchedEffect(heroes.size) {
         if (heroes.size > 1) {
@@ -185,21 +200,23 @@ private fun HeroCarousel(heroes: List<MediaUi>, onOpenDetail: (MediaUi) -> Unit)
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.35f),
-                            MaterialTheme.colorScheme.background,
-                        ),
+                        colors =
+                            listOf(
+                                Color.Transparent,
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.35f),
+                                MaterialTheme.colorScheme.background,
+                            ),
                         startY = 320f,
-                    )
-                )
+                    ),
+                ),
         )
         val current = heroes.getOrNull(pagerState.currentPage)
         if (current != null) {
             Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -229,9 +246,10 @@ private fun HeroCarousel(heroes: List<MediaUi>, onOpenDetail: (MediaUi) -> Unit)
             }
         }
         Row(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(20.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             heroes.indices.forEach { index ->
@@ -241,9 +259,12 @@ private fun HeroCarousel(heroes: List<MediaUi>, onOpenDetail: (MediaUi) -> Unit)
                         .size(if (selected) 22.dp else 8.dp, 8.dp)
                         .clip(CircleShape)
                         .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else Color.White.copy(alpha = 0.5f)
-                        )
+                            if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                Color.White.copy(alpha = 0.5f)
+                            },
+                        ),
                 )
             }
         }
@@ -251,7 +272,11 @@ private fun HeroCarousel(heroes: List<MediaUi>, onOpenDetail: (MediaUi) -> Unit)
 }
 
 @Composable
-fun RailGridScreen(repo: MediaRepository, railKey: String, onOpenDetail: (MediaUi) -> Unit) {
+fun RailGridScreen(
+    repo: MediaRepository,
+    railKey: String,
+    onOpenDetail: (MediaUi) -> Unit,
+) {
     val rail = repo.cachedHome?.rails?.firstOrNull { it.key == railKey }
     if (rail == null) {
         EmptyState("Data kategori belum dimuat. Kembali ke Beranda dulu ya.")
@@ -261,9 +286,10 @@ fun RailGridScreen(repo: MediaRepository, railKey: String, onOpenDetail: (MediaU
         Text(
             text = rail.title,
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier =
+                Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
         )
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 118.dp),
@@ -280,5 +306,4 @@ fun RailGridScreen(repo: MediaRepository, railKey: String, onOpenDetail: (MediaU
 
 // Helper so screens outside this file can build the VM uniformly.
 @Composable
-fun rememberHomeViewModel(repo: MediaRepository): HomeViewModel =
-    viewModel(factory = HomeViewModel.factory(repo))
+fun rememberHomeViewModel(repo: MediaRepository): HomeViewModel = viewModel(factory = HomeViewModel.factory(repo))
