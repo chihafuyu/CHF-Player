@@ -9,3 +9,8 @@ captures/
 .cxx/
 *.apk
 *.aab
+# Signing key material - NEVER commit these
+*.jks
+*.keystore
+keystore.properties
+release/
