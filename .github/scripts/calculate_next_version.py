@@ -61,7 +61,7 @@ class SemVer:
 def git(args: list[str]) -> str:
     """Run a git command and return its stdout, raising on failure."""
     return subprocess.run(
-        args, capture_output=True, text=True, encoding="utf-8", check=True
+        ["git", *args], capture_output=True, text=True, encoding="utf-8", check=True
     ).stdout
 
 

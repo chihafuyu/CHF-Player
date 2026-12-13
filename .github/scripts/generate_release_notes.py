@@ -55,7 +55,7 @@ class ReleaseContext:
 def git(args: list[str]) -> str:
     """Run a git command and return its stdout (empty string on failure)."""
     return subprocess.run(
-        args, capture_output=True, text=True, encoding="utf-8", check=False
+        ["git", *args], capture_output=True, text=True, encoding="utf-8", check=False
     ).stdout
 
 
