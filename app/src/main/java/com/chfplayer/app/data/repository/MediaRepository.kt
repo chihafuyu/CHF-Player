@@ -122,6 +122,8 @@ class MediaRepository(private val client: FramexClient) {
         season: Int = 0,
         episode: Int = 0,
         provider: String? = null,
+        preferredSubtitleLanguage: String? = null,
+        tryAlternatesForSubtitle: Boolean = false,
     ): StreamData {
         if (type == "anime") {
             val dto = client.get("/api/stream", anime = true, params = listOf(
@@ -129,25 +131,56 @@ class MediaRepository(private val client: FramexClient) {
             )) { client.json.decodeFromString<StreamDto>(it) }
             return dto.toStreamData()
         }
-        val params = buildList {
-            add("id" to id)
-            add("type" to type)
-            if (season > 0) add("season" to season.toString())
-            if (episode > 0) add("episode" to episode.toString())
-            if (provider != null) add("provider" to provider)
+
+        suspend fun fetch(p: String?): StreamData {
+            val params = buildList {
+                add("id" to id)
+                add("type" to type)
+                if (season > 0) add("season" to season.toString())
+                if (episode > 0) add("episode" to episode.toString())
+                if (p != null) add("provider" to p)
+            }
+            return client.get("/api/stream", params = params) {
+                client.json.decodeFromString<StreamDto>(it)
+            }.toStreamData()
         }
-        val first = client.get("/api/stream", params = params) {
-            client.json.decodeFromString<StreamDto>(it)
-        }.toStreamData()
-        if (first.sources.isNotEmpty() || provider != null) return first
-        // No sources from the default provider: walk the alternates.
+
+        val first = fetch(provider)
+        // An explicitly chosen provider is always honored as-is.
+        if (provider != null) return first
+
+        val pref = preferredSubtitleLanguage?.takeIf { it.isNotBlank() }
+        var fallback: StreamData? = if (first.sources.isNotEmpty()) first else null
+
+        if (pref != null && tryAlternatesForSubtitle) {
+            if (fallback?.hasSubtitleLanguage(pref) == true) return fallback
+            // Default provider has no usable source or lacks the preferred
+            // subtitle: walk alternates until one matches.
+            for (alt in first.alternates) {
+                try {
+                    val candidate = fetch(alt)
+                    if (candidate.sources.isEmpty()) continue
+                    if (candidate.hasSubtitleLanguage(pref)) return candidate
+                    if (fallback == null ||
+                        (fallback.subtitles.isEmpty() && candidate.subtitles.isNotEmpty())
+                    ) {
+                        fallback = candidate
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Try the next alternate.
+                }
+            }
+            return fallback ?: first
+        }
+
+        if (fallback != null) return fallback
+        // No sources yet: walk alternates for any playable source.
         for (alt in first.alternates) {
             try {
-                val retryParams = params.filter { it.first != "provider" } + ("provider" to alt)
-                val retry = client.get("/api/stream", params = retryParams) {
-                    client.json.decodeFromString<StreamDto>(it)
-                }.toStreamData()
-                if (retry.sources.isNotEmpty()) return retry
+                val candidate = fetch(alt)
+                if (candidate.sources.isNotEmpty()) return candidate
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -276,6 +309,19 @@ private fun AnimeDetailsDto.toDetailUi(item: MediaUi): DetailUi {
     )
 }
 
+/** Normalize the many language spellings the API returns ("in", "Indonesian", ...) to ISO codes. */
+fun normalizeLangCode(raw: String?): String = when (raw?.trim()?.lowercase()) {
+    null, "", "und" -> "und"
+    "in", "ind", "indonesian", "bahasa indonesia" -> "id"
+    "en", "eng", "english" -> "en"
+    else -> raw.trim().lowercase()
+}
+
+fun StreamData.hasSubtitleLanguage(lang: String): Boolean {
+    val wanted = normalizeLangCode(lang)
+    return subtitles.any { normalizeLangCode(it.code) == wanted }
+}
+
 private fun StreamDto.toStreamData(): StreamData {
     val topHeaders = headers.orEmpty()
     val mappedSources = sources.orEmpty().mapNotNull { s ->
@@ -289,7 +335,7 @@ private fun StreamDto.toStreamData(): StreamData {
     }
     val mappedSubs = subtitles.orEmpty().mapNotNull { sub ->
         val url = sub.url?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        val code = sub.code?.takeIf { it.isNotBlank() } ?: "und"
+        val code = normalizeLangCode(sub.code)
         SubtitleUi(code = code, label = code.uppercase(), url = url)
     }
     return StreamData(

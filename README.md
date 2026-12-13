@@ -94,3 +94,7 @@ app/src/main/java/com/chfplayer/app/
   (konten berlisensi pihak ketiga).
 - Subtitle mengikuti yang tersedia dari API — untuk banyak judul movie,
   subtitle Bahasa Indonesia memang tidak selalu ada.
+
+## Lisensi
+
+[GNU GPL v3](LICENSE) — lihat file `LICENSE` untuk teks lengkapnya.

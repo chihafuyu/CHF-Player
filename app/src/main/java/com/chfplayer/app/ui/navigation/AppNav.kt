@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -31,6 +32,8 @@ import com.chfplayer.app.ui.library.LibraryScreen
 import com.chfplayer.app.ui.player.PlayerArgs
 import com.chfplayer.app.ui.player.PlayerScreen
 import com.chfplayer.app.ui.search.SearchScreen
+import com.chfplayer.app.ui.settings.AboutScreen
+import com.chfplayer.app.ui.settings.SettingsScreen
 
 private data class TopDestination(val route: String, val label: String)
 
@@ -45,6 +48,7 @@ fun AppNav(container: AppContainer) {
         TopDestination("home", "Beranda"),
         TopDestination("search", "Cari"),
         TopDestination("library", "Koleksi"),
+        TopDestination("settings", "Pengaturan"),
     )
     val showBottomBar = !inPip && destinations.any { it.route == currentRoute }
 
@@ -68,6 +72,7 @@ fun AppNav(container: AppContainer) {
                                     imageVector = when (destination.route) {
                                         "home" -> Icons.Filled.Home
                                         "search" -> Icons.Filled.Search
+                                        "settings" -> Icons.Filled.Settings
                                         else -> Icons.Filled.Favorite
                                     },
                                     contentDescription = destination.label,
@@ -113,6 +118,17 @@ fun AppNav(container: AppContainer) {
                         )
                     },
                 )
+            }
+
+            composable("settings") {
+                SettingsScreen(
+                    store = container.store,
+                    onOpenAbout = { navController.navigate("about") },
+                )
+            }
+
+            composable("about") {
+                AboutScreen(onBack = { navController.popBackStack() })
             }
 
             composable(

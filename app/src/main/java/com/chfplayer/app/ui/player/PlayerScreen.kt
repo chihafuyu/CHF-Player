@@ -9,8 +9,10 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,6 +81,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -102,6 +105,7 @@ class PlayerViewModel(
             val data: StreamData,
             val sourceIndex: Int,
             val startPositionMs: Long,
+            val preferredSubtitleLanguage: String? = null,
         ) : UiState
         data class Error(val message: String) : UiState
     }
@@ -115,12 +119,25 @@ class PlayerViewModel(
         viewModelScope.launch {
             _state.value = UiState.Loading
             try {
+                val settings = store.settings.first()
                 val saved = store.progressFor(args.id, args.type, args.season, args.episode)?.positionMs ?: 0L
-                val data = repo.stream(args.id, args.type, args.season, args.episode)
+                val data = repo.stream(
+                    id = args.id,
+                    type = args.type,
+                    season = args.season,
+                    episode = args.episode,
+                    preferredSubtitleLanguage = settings.preferredSubtitleLanguage.takeIf { it.isNotBlank() },
+                    tryAlternatesForSubtitle = settings.tryAlternatesForSubtitle,
+                )
                 _state.value = if (data.sources.isEmpty()) {
                     UiState.Error("Tidak ada server stream yang tersedia untuk judul ini. Coba lagi nanti.")
                 } else {
-                    UiState.Ready(data, 0, saved)
+                    UiState.Ready(
+                        data = data,
+                        sourceIndex = 0,
+                        startPositionMs = saved,
+                        preferredSubtitleLanguage = settings.preferredSubtitleLanguage.takeIf { it.isNotBlank() },
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -143,11 +160,17 @@ class PlayerViewModel(
         viewModelScope.launch {
             _state.value = UiState.Loading
             try {
+                val settings = store.settings.first()
                 val data = repo.stream(args.id, args.type, args.season, args.episode, provider)
                 _state.value = if (data.sources.isEmpty()) {
                     UiState.Error("Provider $provider tidak punya stream untuk judul ini.")
                 } else {
-                    UiState.Ready(data, 0, keepPositionMs)
+                    UiState.Ready(
+                        data = data,
+                        sourceIndex = 0,
+                        startPositionMs = keepPositionMs,
+                        preferredSubtitleLanguage = settings.preferredSubtitleLanguage.takeIf { it.isNotBlank() },
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -234,8 +257,8 @@ private fun PlayerBox(
     var showServers by remember { mutableStateOf(false) }
     val fullscreen = remember { mutableStateOf(false) }
 
-    val exoPlayer = remember(source) {
-        buildPlayer(context, source, ready.data.subtitles, ready.startPositionMs)
+    val exoPlayer = remember(source, ready.preferredSubtitleLanguage) {
+        buildPlayer(context, source, ready.data.subtitles, ready.startPositionMs, ready.preferredSubtitleLanguage)
     }
 
     DisposableEffect(exoPlayer) {
@@ -273,6 +296,7 @@ private fun PlayerBox(
     }
 
     Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize()) {
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
@@ -298,53 +322,79 @@ private fun PlayerBox(
                 }
             }
         },
-        modifier = Modifier.fillMaxSize(),
+        modifier = if (fullscreen.value) Modifier.fillMaxSize()
+            else Modifier.fillMaxWidth().statusBarsPadding().aspectRatio(16f / 9f),
     )
 
-    if (!inPip) {
-        Row(
+    BackHandler(enabled = fullscreen.value) {
+        fullscreen.value = false
+        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        activity?.let { setSystemBarsVisible(it, true) }
+    }
+
+    if (!fullscreen.value && !inPip) {
+        Column(
             Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.5f)),
+            Text(
+                text = args.title.ifBlank { "Now Playing" },
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val qualityText = source.quality?.takeIf { it.isNotBlank() }
+            Text(
+                text = listOfNotNull(source.label, qualityText).joinToString(" • ") +
+                    " • ${ready.data.subtitles.size} subtitle",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            FilledTonalButton(
+                onClick = { showServers = true },
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                Icon(Icons.Filled.Settings, contentDescription = null)
+                Text("Pilih Server / Provider")
             }
-            Column(Modifier.weight(1f)) {
+            if (ready.data.subtitles.isEmpty()) {
                 Text(
-                    text = args.title.ifBlank { "Now Playing" },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val quality = source.quality?.takeIf { it.isNotBlank() }
-                Text(
-                    text = listOfNotNull(source.label, quality).joinToString(" • "),
+                    "Server ini tidak menyediakan subtitle. Coba provider lain lewat tombol di atas.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.75f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.secondary,
                 )
             }
         }
+    }
+    } // Column
 
-        FilledTonalButton(
-            onClick = { showServers = true },
+    if (!inPip) {
+        IconButton(
+            onClick = onBack,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 84.dp),
+                .statusBarsPadding()
+                .padding(12.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.5f)),
         ) {
-            Icon(Icons.Filled.Settings, contentDescription = null)
-            Text("Server")
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+        }
+
+        if (fullscreen.value) {
+            IconButton(
+                onClick = { showServers = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 84.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)),
+            ) {
+                Icon(Icons.Filled.Settings, contentDescription = "Pilih server", tint = Color.White)
+            }
         }
     }
 
@@ -411,6 +461,7 @@ private fun buildPlayer(
     source: SourceUi,
     subtitles: List<SubtitleUi>,
     startPositionMs: Long,
+    preferredSubtitleLanguage: String?,
 ): ExoPlayer {
     val httpFactory = DefaultHttpDataSource.Factory()
         .setUserAgent(
@@ -442,6 +493,11 @@ private fun buildPlayer(
     }
 
     return ExoPlayer.Builder(context).build().apply {
+        if (!preferredSubtitleLanguage.isNullOrBlank()) {
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setPreferredTextLanguage(preferredSubtitleLanguage)
+                .build()
+        }
         setMediaSource(mediaSource)
         if (startPositionMs > 5_000) seekTo(startPositionMs)
         prepare()

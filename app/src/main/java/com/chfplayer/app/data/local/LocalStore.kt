@@ -47,13 +47,22 @@ data class HistoryEntry(
         get() = if (durationMs > 0) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 }
 
-/** Favorites + watch history in DataStore (JSON blobs). No account, all local. */
+@Serializable
+data class PlayerSettings(
+    /** Preferred subtitle language code: "id", "en", or "" for automatic. */
+    val preferredSubtitleLanguage: String = "id",
+    /** When true, try alternate providers until the preferred subtitle is found. */
+    val tryAlternatesForSubtitle: Boolean = true,
+)
+
+/** Favorites + watch history + settings in DataStore (JSON blobs). No account, all local. */
 class LocalStore(context: Context) {
     private val appContext = context.applicationContext
     private val json = Json { ignoreUnknownKeys = true }
 
     private val favoritesKey = stringPreferencesKey("favorites_json")
     private val historyKey = stringPreferencesKey("history_json")
+    private val settingsKey = stringPreferencesKey("settings_json")
 
     val favorites: Flow<List<FavoriteEntry>> = appContext.dataStore.data
         .catch { emit(emptyPreferences()) }
@@ -62,6 +71,22 @@ class LocalStore(context: Context) {
     val history: Flow<List<HistoryEntry>> = appContext.dataStore.data
         .catch { emit(emptyPreferences()) }
         .map { prefs -> decodeList(prefs[historyKey]) }
+
+    val settings: Flow<PlayerSettings> = appContext.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map { prefs ->
+            prefs[settingsKey]?.let { raw ->
+                runCatching { json.decodeFromString<PlayerSettings>(raw) }.getOrDefault(PlayerSettings())
+            } ?: PlayerSettings()
+        }
+
+    suspend fun saveSettings(newSettings: PlayerSettings) {
+        appContext.dataStore.edit { it[settingsKey] = json.encodeToString(newSettings) }
+    }
+
+    suspend fun clearFavorites() {
+        appContext.dataStore.edit { it.remove(favoritesKey) }
+    }
 
     suspend fun isFavorite(id: String, type: String): Boolean =
         currentFavorites().any { it.id == id && it.type == type }
