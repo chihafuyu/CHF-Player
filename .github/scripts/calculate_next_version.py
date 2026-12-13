@@ -18,12 +18,14 @@ import sys
 
 
 def git(args):
+    """Run a git command and return its stdout, raising on failure."""
     return subprocess.run(
-        ["git"] + args, capture_output=True, text=True, check=True
+        args, capture_output=True, text=True, check=True
     ).stdout
 
 
 def last_release_tag():
+    """Return (tag, (major, minor, patch)) of the newest vX.Y.Z tag, or (None, None)."""
     tags = [t.strip() for t in git(["tag", "--sort=-v:refname"]).splitlines() if t.strip()]
     pattern = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
     for tag in tags:
@@ -34,11 +36,13 @@ def last_release_tag():
 
 
 def commit_messages(range_spec):
+    """Return full commit messages in range, split on the NUL separator."""
     raw = git(["log", "--pretty=format:%B%x00", range_spec])
     return [chunk.strip() for chunk in raw.split("\x00") if chunk.strip()]
 
 
 def bump_level(messages):
+    """Return the bump level (0 none, 1 patch, 2 minor, 3 major) for messages."""
     subject_pattern = re.compile(r"^([A-Za-z]+)(\([^)]*\))?(!)?:\s")
     level = 0
     for message in messages:
@@ -60,6 +64,7 @@ def bump_level(messages):
 
 
 def main():
+    """Compute and print the next version based on commits since the last tag."""
     tag, version = last_release_tag()
     if tag is None:
         print("Tidak ada tag sebelumnya — rilis pertama: 1.0.0", file=sys.stderr)

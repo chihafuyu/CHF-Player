@@ -1,0 +1,8 @@
+# Pylint configuration for CHF Player (scripts in .github/scripts).
+# Mirrors the repo-wide 200-char line budget used by ktlint/yamllint.
+[MASTER]
+py-version = 3.11
+
+[FORMAT]
+max-line-length = 200
+indent-string = '    '

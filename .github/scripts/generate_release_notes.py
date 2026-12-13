@@ -14,41 +14,46 @@ import subprocess
 
 
 def git(args):
-    return subprocess.run(["git"] + args, capture_output=True, text=True).stdout
+    """Run a git command and return its stdout (empty string on failure)."""
+    return subprocess.run(
+        args, capture_output=True, text=True, check=False
+    ).stdout
 
 
 def size_mb(path):
+    """Return the file size formatted in MB with one decimal."""
     return f"{os.path.getsize(path) / 1024 / 1024:.1f} MB"
 
 
-def main():
-    version = os.environ["VERSION"]
-    tag = os.environ["TAG"]
-    debug_tag = os.environ["DEBUG_TAG"]
-    repo = os.environ["GITHUB_REPOSITORY"]
-    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
-    signed = os.environ.get("SIGNING_CONFIGURED", "false") == "true"
-    release_apk = f"CHFPlayer_{version}_release_universal.apk"
-    debug_apk = f"CHFPlayer_{version}_debug_universal.apk"
-    release_url = f"{server}/{repo}/releases/tag/{tag}"
-    debug_url = f"{server}/{repo}/releases/tag/{debug_tag}"
-
+def load_hashes():
+    """Parse dist/SHA256SUMS.txt into a {filename: sha256} dict."""
     hashes = {}
     with open("dist/SHA256SUMS.txt", encoding="utf-8") as fh:
         for line in fh:
             parts = line.split()
             if len(parts) >= 2:
                 hashes[parts[1].lstrip("*")] = parts[0]
+    return hashes
 
-    all_tags = [t.strip() for t in git(["tag", "--sort=-creatordate"]).splitlines() if t.strip()]
+
+def find_prev_tag(current_tag):
+    """Return the newest vX.Y.Z tag other than current_tag, or ''."""
+    tags = [t.strip() for t in git(["tag", "--sort=-creatordate"]).splitlines() if t.strip()]
     pattern = re.compile(r"^v\d+\.\d+\.\d+$")
-    prev_tag = next((t for t in all_tags if t != tag and pattern.match(t)), "")
+    return next((t for t in tags if t != current_tag and pattern.match(t)), "")
 
+
+def collect_subjects(prev_tag):
+    """Return commit subjects since prev_tag (last 20 commits as fallback)."""
     log_range = f"{prev_tag}..HEAD" if prev_tag else "HEAD"
     subjects = git(["log", "--no-merges", "--pretty=format:%s", log_range]).splitlines()
     if not any(s.strip() for s in subjects):
         subjects = git(["log", "--no-merges", "-20", "--pretty=format:%s"]).splitlines()
+    return subjects
 
+
+def group_subjects(subjects):
+    """Group commit subjects by conventional-commit prefix."""
     groups = {
         "Fitur Baru": [],
         "Perbaikan": [],
@@ -57,21 +62,25 @@ def main():
         "Lainnya": [],
     }
     for subject in subjects:
-        s = subject.strip()
-        if not s:
+        text = subject.strip()
+        if not text:
             continue
-        low = s.lower()
+        low = text.lower()
         if low.startswith(("feat", "feature")):
-            groups["Fitur Baru"].append(s)
+            groups["Fitur Baru"].append(text)
         elif low.startswith("fix"):
-            groups["Perbaikan"].append(s)
+            groups["Perbaikan"].append(text)
         elif low.startswith("docs"):
-            groups["Dokumentasi"].append(s)
+            groups["Dokumentasi"].append(text)
         elif low.startswith(("ci", "build")):
-            groups["Build & CI"].append(s)
+            groups["Build & CI"].append(text)
         else:
-            groups["Lainnya"].append(s)
+            groups["Lainnya"].append(text)
+    return groups
 
+
+def build_changelog(groups, version):
+    """Render the grouped changelog markdown section."""
     icons = {
         "Fitur Baru": "✨",
         "Perbaikan": "🐛",
@@ -79,17 +88,27 @@ def main():
         "Build & CI": "🔧",
         "Lainnya": "🧩",
     }
-    changelog_parts = []
+    parts = []
     for name in ["Fitur Baru", "Perbaikan", "Dokumentasi", "Build & CI", "Lainnya"]:
         items = groups[name]
         if items:
-            changelog_parts.append(f"### {icons[name]} {name}\n")
-            changelog_parts.extend(f"- {item}" for item in items)
-            changelog_parts.append("")
-    if not changelog_parts:
-        changelog_parts = [f"- Rilis CHF Player v{version}.\n"]
-    changelog = "\n".join(changelog_parts)
+            parts.append(f"### {icons[name]} {name}\n")
+            parts.extend(f"- {item}" for item in items)
+            parts.append("")
+    if not parts:
+        parts = [f"- Rilis CHF Player v{version}.\n"]
+    return "\n".join(parts)
 
+
+def build_context(version, tag, debug_tag):
+    """Assemble every value needed to render the release notes."""
+    repo = os.environ["GITHUB_REPOSITORY"]
+    server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
+    signed = os.environ.get("SIGNING_CONFIGURED", "false") == "true"
+    release_apk = f"CHFPlayer_{version}_release_universal.apk"
+    debug_apk = f"CHFPlayer_{version}_debug_universal.apk"
+    prev_tag = find_prev_tag(tag)
+    changelog = build_changelog(group_subjects(collect_subjects(prev_tag)), version)
     compare_url = (
         f"{server}/{repo}/compare/{prev_tag}...{tag}"
         if prev_tag
@@ -101,8 +120,22 @@ def main():
         else "⚠️ **UNSIGNED** — secret signing belum dikonfigurasi di repo, "
              "APK ini TIDAK bisa di-install. Lihat README (bagian Rilis)"
     )
+    return {
+        "version": version,
+        "release_apk": release_apk,
+        "debug_apk": debug_apk,
+        "release_url": f"{server}/{repo}/releases/tag/{tag}",
+        "debug_url": f"{server}/{repo}/releases/tag/{debug_tag}",
+        "hashes": load_hashes(),
+        "changelog": changelog,
+        "compare_url": compare_url,
+        "signing_note": signing_note,
+    }
 
-    release_notes = f"""# CHF Player v{version}
+
+def render_release_notes(ctx):
+    """Render the public (latest) release notes markdown."""
+    return f"""# CHF Player v{ctx['version']}
 
 Aplikasi streaming Android untuk katalog frameXTV — Android 10–17.
 
@@ -110,24 +143,28 @@ Aplikasi streaming Android untuk katalog frameXTV — Android 10–17.
 
 | Varian | File | Ukuran | SHA-256 |
 |---|---|---|---|
-| **Release (publik)** | `{release_apk}` | {size_mb('dist/' + release_apk)} | `{hashes.get(release_apk, '-')}` |
-| Debug (uji coba) | `{debug_apk}` | {size_mb('dist/' + debug_apk)} | `{hashes.get(debug_apk, '-')}` |
+| **Release (publik)** | `{ctx['release_apk']}` | {size_mb('dist/' + ctx['release_apk'])} | `{ctx['hashes'].get(ctx['release_apk'], '-')}` |
+| Debug (uji coba) | `{ctx['debug_apk']}` | {size_mb('dist/' + ctx['debug_apk'])} | `{ctx['hashes'].get(ctx['debug_apk'], '-')}` |
 
-👉 Halaman rilis debug: {debug_url}
+👉 Halaman rilis debug: {ctx['debug_url']}
 
 ## 📝 Changelog
 
-{changelog}
+{ctx['changelog']}
 ## ℹ️ Catatan
 
-- Varian **release** {signing_note}. Ini build yang direkomendasikan untuk penggunaan harian.
+- Varian **release** {ctx['signing_note']}. Ini build yang direkomendasikan untuk penggunaan harian.
 - Varian **debug** hanya untuk pengujian: logging aktif, tidak dioptimalkan, signature debug berbeda (uninstall dulu sebelum pindah ke varian release).
 - Arsitektur: **universal** (satu APK untuk semua perangkat Android 10–17).
 - File `SHA256SUMS.txt` berisi checksum semua APK di rilis ini.
 
-🔗 **Full Changelog:** {compare_url}
+🔗 **Full Changelog:** {ctx['compare_url']}
 """
-    debug_notes = f"""# CHF Player v{version} (Debug)
+
+
+def render_debug_notes(ctx):
+    """Render the debug (prerelease) release notes markdown."""
+    return f"""# CHF Player v{ctx['version']} (Debug)
 
 Build debug untuk pengujian — logging aktif, tidak dioptimalkan.
 
@@ -135,25 +172,30 @@ Build debug untuk pengujian — logging aktif, tidak dioptimalkan.
 
 | Varian | File | Ukuran | SHA-256 |
 |---|---|---|---|
-| **Debug (uji coba)** | `{debug_apk}` | {size_mb('dist/' + debug_apk)} | `{hashes.get(debug_apk, '-')}` |
-| Release (publik) | `{release_apk}` | {size_mb('dist/' + release_apk)} | `{hashes.get(release_apk, '-')}` |
+| **Debug (uji coba)** | `{ctx['debug_apk']}` | {size_mb('dist/' + ctx['debug_apk'])} | `{ctx['hashes'].get(ctx['debug_apk'], '-')}` |
+| Release (publik) | `{ctx['release_apk']}` | {size_mb('dist/' + ctx['release_apk'])} | `{ctx['hashes'].get(ctx['release_apk'], '-')}` |
 
-👉 Halaman rilis publik: {release_url}
+👉 Halaman rilis publik: {ctx['release_url']}
 
 ## 📝 Changelog
 
-{changelog}
+{ctx['changelog']}
 ## ℹ️ Catatan
 
 - Signature debug berbeda dari varian release — uninstall dulu sebelum berganti varian.
 - Arsitektur: **universal** (satu APK untuk semua perangkat Android 10–17).
 
-🔗 **Full Changelog:** {compare_url}
+🔗 **Full Changelog:** {ctx['compare_url']}
 """
+
+
+def main():
+    """Render both release notes files from the workflow environment."""
+    ctx = build_context(os.environ["VERSION"], os.environ["TAG"], os.environ["DEBUG_TAG"])
     with open("notes-release.md", "w", encoding="utf-8") as fh:
-        fh.write(release_notes)
+        fh.write(render_release_notes(ctx))
     with open("notes-debug.md", "w", encoding="utf-8") as fh:
-        fh.write(debug_notes)
+        fh.write(render_debug_notes(ctx))
     print("Release notes generated.")
 
 

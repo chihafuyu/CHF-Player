@@ -70,6 +70,7 @@ Syarat: **JDK 17+** dan **Android SDK platform 37.1** (`platforms;android-37.1`,
 ./gradlew ktlintCheck testDebugUnitTest assembleDebug
 ./gradlew ktlintFormat   # auto-format kode Kotlin
 yamllint .github         # lint YAML workflow (butuh: pip install yamllint)
+pylint .github/scripts   # lint Python (butuh: pip install pylint)
 # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -90,6 +91,7 @@ yamllint .github         # lint YAML workflow (butuh: pip install yamllint)
 | DataStore | 1.3.0 | Favorit & riwayat |
 | ktlint (plugin) | 15.0.1 | Lint & format Kotlin (`ktlintCheck` / `ktlintFormat`) |
 | yamllint | 1.38.0 (CI) | Lint YAML di `.github` |
+| pylint | 4.1.2 (CI) | Lint Python di `.github/scripts` |
 
 `minSdk = 29` (Android 10), `targetSdk = compileSdk = 37` (Android 17).
 

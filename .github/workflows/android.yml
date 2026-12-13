@@ -24,6 +24,11 @@ jobs:
           python3 -m pip install --quiet yamllint==1.38.0
           yamllint .github
 
+      - name: Lint Python (pylint)
+        run: |
+          python3 -m pip install --quiet pylint==4.1.2
+          pylint .github/scripts
+
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
