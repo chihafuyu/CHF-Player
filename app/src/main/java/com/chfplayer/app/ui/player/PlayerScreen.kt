@@ -36,9 +36,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -92,8 +94,10 @@ import com.chfplayer.app.data.repository.MediaRepository
 import com.chfplayer.app.data.repository.SourceUi
 import com.chfplayer.app.data.repository.StreamData
 import com.chfplayer.app.data.repository.SubtitleUi
+import com.chfplayer.app.data.repository.normalizeLangCode
 import com.chfplayer.app.ui.components.ErrorState
 import com.chfplayer.app.ui.components.LoadingState
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -360,8 +364,14 @@ private fun PlayerBox(
         val builder = exoPlayer.trackSelectionParameters.buildUpon()
         builder.clearOverridesOfType(C.TRACK_TYPE_TEXT)
         builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, disabled)
-        if (option != null) {
-            builder.addOverride(TrackSelectionOverride(option.group.mediaTrackGroup, option.index))
+        val group = option?.group
+        when {
+            disabled -> Unit
+            group != null ->
+                builder.addOverride(TrackSelectionOverride(group.mediaTrackGroup, option.index))
+            option != null -> builder.setPreferredTextLanguage(option.code)
+            ready.preferredSubtitleLanguage != null ->
+                builder.setPreferredTextLanguage(ready.preferredSubtitleLanguage)
         }
         exoPlayer.trackSelectionParameters = builder.build()
     }
@@ -564,9 +574,14 @@ private fun PlayerBox(
 
         if (showSettings) {
             val subtitleOptions =
-                remember(exoPlayer, tracksVersion) { buildSubtitleOptions(exoPlayer.currentTracks) }
+                remember(exoPlayer, tracksVersion) {
+                    buildSubtitleOptions(exoPlayer.currentTracks, ready.data.subtitles, ready.preferredSubtitleLanguage)
+                }
             val autoSubtitleKey = subtitleOptions.firstOrNull { it.isSelected }?.key
-            ModalBottomSheet(onDismissRequest = { showSettings = false }) {
+            ModalBottomSheet(
+                onDismissRequest = { showSettings = false },
+                sheetState = rememberBottomSheetState(SheetValue.Expanded, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+            ) {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -576,6 +591,35 @@ private fun PlayerBox(
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     Text(stringResource(R.string.playback_settings), style = MaterialTheme.typography.titleMedium)
+
+                    SettingsSection(title = stringResource(R.string.setting_subtitles)) {
+                        SubtitleOptionRow(
+                            label = stringResource(R.string.subtitle_auto),
+                            selected = selectedSubtitleKey == null,
+                            onClick = {
+                                selectedSubtitleKey = null
+                                applySubtitleSelection(null, false)
+                            },
+                        )
+                        SubtitleOptionRow(
+                            label = stringResource(R.string.subtitle_off),
+                            selected = selectedSubtitleKey == "off",
+                            onClick = {
+                                selectedSubtitleKey = "off"
+                                applySubtitleSelection(null, true)
+                            },
+                        )
+                        subtitleOptions.forEach { option ->
+                            SubtitleOptionRow(
+                                label = option.label,
+                                selected = (selectedSubtitleKey ?: autoSubtitleKey) == option.key,
+                                onClick = {
+                                    selectedSubtitleKey = option.key
+                                    applySubtitleSelection(option, false)
+                                },
+                            )
+                        }
+                    }
 
                     SettingsSection(title = stringResource(R.string.server_dialog_title)) {
                         ready.data.sources.forEachIndexed { index, candidate ->
@@ -644,35 +688,6 @@ private fun PlayerBox(
                                     label = { Text(label) },
                                 )
                             }
-                        }
-                    }
-
-                    SettingsSection(title = stringResource(R.string.setting_subtitles)) {
-                        SubtitleOptionRow(
-                            label = stringResource(R.string.subtitle_auto),
-                            selected = selectedSubtitleKey == null,
-                            onClick = {
-                                selectedSubtitleKey = null
-                                applySubtitleSelection(null, false)
-                            },
-                        )
-                        SubtitleOptionRow(
-                            label = stringResource(R.string.subtitle_off),
-                            selected = selectedSubtitleKey == "off",
-                            onClick = {
-                                selectedSubtitleKey = "off"
-                                applySubtitleSelection(null, true)
-                            },
-                        )
-                        subtitleOptions.forEach { option ->
-                            SubtitleOptionRow(
-                                label = option.label,
-                                selected = (selectedSubtitleKey ?: autoSubtitleKey) == option.key,
-                                onClick = {
-                                    selectedSubtitleKey = option.key
-                                    applySubtitleSelection(option, false)
-                                },
-                            )
                         }
                     }
 
@@ -781,28 +796,56 @@ private val SPEED_OPTIONS: List<Pair<Float, String>> =
 private data class SubtitleOption(
     val key: String,
     val label: String,
-    val group: Tracks.Group,
+    val code: String,
+    val group: Tracks.Group?,
     val index: Int,
     val isSelected: Boolean,
 )
 
-private fun buildSubtitleOptions(tracks: Tracks): List<SubtitleOption> {
-    val options = mutableListOf<SubtitleOption>()
+private fun friendlyLanguageLabel(code: String): String {
+    val display = Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault())
+    return if (display.isBlank()) code.uppercase() else "$display (${code.uppercase()})"
+}
+
+private fun buildSubtitleOptions(
+    tracks: Tracks,
+    subtitles: List<SubtitleUi>,
+    preferredCode: String?,
+): List<SubtitleOption> {
+    val fromPlayer = mutableListOf<SubtitleOption>()
     tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.forEach { group ->
         for (index in 0 until group.length) {
             val format = group.getTrackFormat(index)
-            val label = format.label ?: format.language ?: "Track ${index + 1}"
-            options +=
+            val code = normalizeLangCode(format.language ?: format.label)
+            fromPlayer +=
                 SubtitleOption(
                     key = "${group.mediaTrackGroup.hashCode()}:$index",
-                    label = label,
+                    label = friendlyLanguageLabel(code),
+                    code = code,
                     group = group,
                     index = index,
                     isSelected = group.isTrackSelected(index),
                 )
         }
     }
-    return options
+    val playerCodes = fromPlayer.map { it.code }.toSet()
+    val fromData =
+        subtitles
+            .filter { it.code !in playerCodes }
+            .map { sub ->
+                SubtitleOption(
+                    key = "data:${sub.code}:${sub.url.hashCode()}",
+                    label = friendlyLanguageLabel(sub.code),
+                    code = sub.code,
+                    group = null,
+                    index = -1,
+                    isSelected = false,
+                )
+            }
+    val preferred = preferredCode?.let { normalizeLangCode(it) }
+    return (fromPlayer + fromData).sortedWith(
+        compareByDescending<SubtitleOption> { it.code == preferred }.thenBy { it.label.lowercase() },
+    )
 }
 
 private fun parseSeasonsSpec(spec: String): List<Pair<Int, Int>> =
