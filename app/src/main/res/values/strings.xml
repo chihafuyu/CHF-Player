@@ -113,4 +113,22 @@
     <string name="about_footer">Community open-source project for learning purposes. This app does not host any content; video is played from third-party APIs. Not affiliated with frameXTV or TMDB — please respect copyright.</string>
     <string name="license_dialog_title">GPL v3 License</string>
     <string name="license_summary">This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License version 3 as published by the Free Software Foundation.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the full GPLv3 text for details.\n\nThe full text is available in the LICENSE file in the source repository.</string>
+    <!-- Playback settings -->
+    <string name="playback_settings">Playback settings</string>
+    <string name="setting_quality">Quality</string>
+    <string name="quality_auto">Auto</string>
+    <string name="setting_speed">Speed</string>
+    <string name="setting_subtitles">Subtitles</string>
+    <string name="subtitle_auto">Automatic</string>
+    <string name="subtitle_off">Off</string>
+    <string name="setting_subtitle_size">Subtitle size</string>
+    <string name="subtitle_size_small">Small</string>
+    <string name="subtitle_size_normal">Normal</string>
+    <string name="subtitle_size_large">Large</string>
+    <string name="setting_aspect_ratio">Aspect ratio</string>
+    <string name="aspect_auto">Auto (original)</string>
+    <string name="aspect_fill">Fill</string>
+    <string name="aspect_fit_width">Fit width</string>
+    <string name="aspect_fit_height">Fit height</string>
+    <string name="setting_autoplay_next">Autoplay next episode</string>
 </resources>

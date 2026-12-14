@@ -53,6 +53,8 @@ data class PlayerSettings(
     val preferredSubtitleLanguage: String = "id",
     /** When true, try alternate providers until the preferred subtitle is found. */
     val tryAlternatesForSubtitle: Boolean = true,
+    /** When true, automatically play the next episode when the current one ends. */
+    val autoplayNextEpisode: Boolean = true,
 )
 
 /** Favorites + watch history + settings in DataStore (JSON blobs). No account, all local. */

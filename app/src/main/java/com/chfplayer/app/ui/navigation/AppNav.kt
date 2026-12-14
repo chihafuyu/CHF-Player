@@ -167,9 +167,10 @@ fun AppNav(container: AppContainer) {
                     type = type,
                     id = id,
                     onBack = { navController.popBackStack() },
-                    onPlay = { season, episode, title ->
+                    onPlay = { season, episode, title, animeTotal, tvSpec ->
                         navController.navigate(
-                            "player/$type/$id?season=$season&episode=$episode&title=${Uri.encode(title)}",
+                            "player/$type/$id?season=$season&episode=$episode&title=${Uri.encode(title)}" +
+                                "&animeTotal=$animeTotal&tvSpec=${Uri.encode(tvSpec)}",
                         )
                     },
                     onOpenDetail = { item -> navController.navigate("detail/${item.type}/${item.id}") },
@@ -177,7 +178,7 @@ fun AppNav(container: AppContainer) {
             }
 
             composable(
-                route = "player/{type}/{id}?season={season}&episode={episode}&title={title}",
+                route = "player/{type}/{id}?season={season}&episode={episode}&title={title}&animeTotal={animeTotal}&tvSpec={tvSpec}",
                 arguments =
                     listOf(
                         navArgument("type") { type = NavType.StringType },
@@ -194,6 +195,14 @@ fun AppNav(container: AppContainer) {
                             type = NavType.StringType
                             defaultValue = ""
                         },
+                        navArgument("animeTotal") {
+                            type = NavType.IntType
+                            defaultValue = 0
+                        },
+                        navArgument("tvSpec") {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
                     ),
             ) { entry ->
                 val args =
@@ -207,12 +216,28 @@ fun AppNav(container: AppContainer) {
                                 .orEmpty(),
                         season = entry.arguments?.getInt("season") ?: 0,
                         episode = entry.arguments?.getInt("episode") ?: 0,
+                        animeTotalEpisodes = entry.arguments?.getInt("animeTotal") ?: 0,
+                        tvSeasonsSpec =
+                            entry.arguments
+                                ?.getString("tvSpec")
+                                ?.let { Uri.decode(it) }
+                                .orEmpty(),
                     )
                 PlayerScreen(
                     repo = container.repository,
                     store = container.store,
                     args = args,
                     onBack = { navController.popBackStack() },
+                    onPlayNext = { nextSeason, nextEpisode ->
+                        val route =
+                            "player/${args.type}/${args.id}?season=$nextSeason&episode=$nextEpisode" +
+                                "&title=${Uri.encode(args.title)}" +
+                                "&animeTotal=${args.animeTotalEpisodes}&tvSpec=${Uri.encode(args.tvSeasonsSpec)}"
+                        navController.navigate(route) {
+                            popUpTo(navController.currentDestination?.id ?: navController.graph.id) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
         }

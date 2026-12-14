@@ -113,4 +113,22 @@
     <string name="about_footer">Proyek open-source komunitas untuk tujuan pembelajaran. Aplikasi ini tidak meng-hosting konten apa pun; video diputar dari API pihak ketiga. Tidak berafiliasi dengan frameXTV maupun TMDB — hormati hak cipta pemilik konten.</string>
     <string name="license_dialog_title">Lisensi GPL v3</string>
     <string name="license_summary">Program ini adalah perangkat lunak bebas: kamu dapat mendistribusikan ulang dan/atau memodifikasinya di bawah ketentuan GNU General Public License versi 3 yang diterbitkan oleh Free Software Foundation.\n\nProgram ini didistribusikan dengan harapan dapat bermanfaat, tetapi TANPA JAMINAN APA PUN, termasuk jaminan tersirat mengenai kelayakan untuk diperjualbelikan atau kesesuaiannya untuk tujuan tertentu. Lihat teks lengkap GPLv3 untuk detailnya.\n\nTeks lengkap tersedia di file LICENSE dalam repositori sumber.</string>
+    <!-- Playback settings -->
+    <string name="playback_settings">Pengaturan pemutaran</string>
+    <string name="setting_quality">Kualitas</string>
+    <string name="quality_auto">Otomatis</string>
+    <string name="setting_speed">Kecepatan</string>
+    <string name="setting_subtitles">Subtitle</string>
+    <string name="subtitle_auto">Otomatis</string>
+    <string name="subtitle_off">Mati</string>
+    <string name="setting_subtitle_size">Ukuran subtitle</string>
+    <string name="subtitle_size_small">Kecil</string>
+    <string name="subtitle_size_normal">Normal</string>
+    <string name="subtitle_size_large">Besar</string>
+    <string name="setting_aspect_ratio">Rasio aspek</string>
+    <string name="aspect_auto">Otomatis (asli)</string>
+    <string name="aspect_fill">Penuhi layar</string>
+    <string name="aspect_fit_width">Sesuai lebar</string>
+    <string name="aspect_fit_height">Sesuai tinggi</string>
+    <string name="setting_autoplay_next">Putar episode berikutnya otomatis</string>
 </resources>

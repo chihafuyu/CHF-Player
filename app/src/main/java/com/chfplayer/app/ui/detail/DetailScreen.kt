@@ -176,7 +176,7 @@ fun DetailScreen(
     type: String,
     id: String,
     onBack: () -> Unit,
-    onPlay: (season: Int, episode: Int, title: String) -> Unit,
+    onPlay: (season: Int, episode: Int, title: String, animeTotal: Int, tvSpec: String) -> Unit,
     onOpenDetail: (MediaUi) -> Unit,
 ) {
     val vm: DetailViewModel = viewModel(factory = DetailViewModel.factory(containerRepo, containerStore, id, type))
@@ -204,7 +204,7 @@ private fun DetailContent(
     success: DetailViewModel.UiState.Success,
     onBack: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onPlay: (season: Int, episode: Int, title: String) -> Unit,
+    onPlay: (season: Int, episode: Int, title: String, animeTotal: Int, tvSpec: String) -> Unit,
     onOpenDetail: (MediaUi) -> Unit,
 ) {
     val detail = success.detail
@@ -213,12 +213,16 @@ private fun DetailContent(
     var expanded by remember(detail) { mutableStateOf(false) }
     val season = detail.seasons.getOrNull(selectedSeasonIndex)
     val seasonOffset = detail.seasons.take(selectedSeasonIndex).sumOf { it.episodeCount }
+    val animeTotalEpisodes = if (detail.type == "anime") detail.seasons.sumOf { it.episodeCount } else 0
+    val tvSeasonsSpec = detail.seasons.joinToString(",") { "${it.number}:${it.episodeCount}" }
 
     fun playSelected() {
         when {
-            detail.type == "anime" && season != null -> onPlay(0, seasonOffset + selectedEpisode, detail.title)
-            season != null -> onPlay(season.number, selectedEpisode, detail.title)
-            else -> onPlay(0, 0, detail.title)
+            detail.type == "anime" && season != null ->
+                onPlay(0, seasonOffset + selectedEpisode, detail.title, animeTotalEpisodes, tvSeasonsSpec)
+            season != null ->
+                onPlay(season.number, selectedEpisode, detail.title, animeTotalEpisodes, tvSeasonsSpec)
+            else -> onPlay(0, 0, detail.title, animeTotalEpisodes, tvSeasonsSpec)
         }
     }
 
@@ -349,8 +353,9 @@ private fun DetailContent(
                     modifier =
                         Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { onPlay(resume.season, resume.episode, detail.title) }
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .clickable {
+                                onPlay(resume.season, resume.episode, detail.title, animeTotalEpisodes, tvSeasonsSpec)
+                            }.padding(horizontal = 8.dp, vertical = 6.dp),
                 )
             }
 

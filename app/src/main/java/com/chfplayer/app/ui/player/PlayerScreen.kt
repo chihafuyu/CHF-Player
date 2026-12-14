@@ -20,18 +20,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +44,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,19 +70,24 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.chfplayer.app.PipState
 import com.chfplayer.app.R
 import com.chfplayer.app.data.local.HistoryEntry
 import com.chfplayer.app.data.local.LocalStore
+import com.chfplayer.app.data.local.PlayerSettings
 import com.chfplayer.app.data.repository.MediaRepository
 import com.chfplayer.app.data.repository.SourceUi
 import com.chfplayer.app.data.repository.StreamData
@@ -85,9 +97,11 @@ import com.chfplayer.app.ui.components.LoadingState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -97,6 +111,10 @@ data class PlayerArgs(
     val title: String,
     val season: Int,
     val episode: Int,
+    /** Total episodes for anime autoplay-next computation (0 = unknown). */
+    val animeTotalEpisodes: Int = 0,
+    /** TV seasons spec "number:count,number:count" for autoplay-next ("" = unknown). */
+    val tvSeasonsSpec: String = "",
 )
 
 class PlayerViewModel(
@@ -123,8 +141,21 @@ class PlayerViewModel(
     private val _state = MutableStateFlow<UiState>(UiState.Loading)
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    val settingsState: StateFlow<PlayerSettings> =
+        store.settings.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            PlayerSettings(),
+        )
+
     init {
         load()
+    }
+
+    fun setAutoplayNext(enabled: Boolean) {
+        viewModelScope.launch {
+            store.saveSettings(settingsState.value.copy(autoplayNextEpisode = enabled))
+        }
     }
 
     fun load() {
@@ -248,6 +279,7 @@ fun PlayerScreen(
     store: LocalStore,
     args: PlayerArgs,
     onBack: () -> Unit,
+    onPlayNext: (season: Int, episode: Int) -> Unit,
 ) {
     val vm: PlayerViewModel = viewModel(factory = PlayerViewModel.factory(repo, store, args))
     val state by vm.state.collectAsState()
@@ -269,29 +301,83 @@ fun PlayerScreen(
                     ready = s,
                     args = args,
                     onBack = onBack,
+                    onPlayNext = onPlayNext,
                 )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PlayerBox(
     vm: PlayerViewModel,
     ready: PlayerViewModel.UiState.Ready,
     args: PlayerArgs,
     onBack: () -> Unit,
+    onPlayNext: (season: Int, episode: Int) -> Unit,
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val source = ready.data.sources[ready.sourceIndex]
     val inPip by PipState.isInPip
-    var showServers by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     val fullscreen = remember { mutableStateOf(false) }
+    var qualityPreset by remember { mutableStateOf(QualityPreset.AUTO) }
+    var playbackSpeed by remember { mutableFloatStateOf(1f) }
+    var subtitleSize by remember { mutableStateOf(SubtitleSize.NORMAL) }
+    var aspectMode by remember { mutableStateOf(AspectMode.AUTO) }
+    var selectedSubtitleKey by remember(source.url) { mutableStateOf<String?>(null) }
+    var tracksVersion by remember { mutableIntStateOf(0) }
+    var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
+    val nextEpisode: Pair<Int, Int>? = remember(args) { computeNextEpisode(args) }
+    val playerSettings by vm.settingsState.collectAsState()
 
     val exoPlayer =
         remember(source, ready.preferredSubtitleLanguage) {
             buildPlayer(context, source, ready.data.subtitles, ready.startPositionMs, ready.preferredSubtitleLanguage)
         }
+
+    fun applyQuality(preset: QualityPreset) {
+        val (width, height) =
+            if (preset == QualityPreset.AUTO) {
+                val metrics = context.resources.displayMetrics
+                val maxDimension = maxOf(metrics.widthPixels, metrics.heightPixels)
+                maxDimension to maxDimension
+            } else {
+                preset.maxWidth to preset.maxHeight
+            }
+        exoPlayer.trackSelectionParameters =
+            exoPlayer.trackSelectionParameters
+                .buildUpon()
+                .setMaxVideoSize(width, height)
+                .build()
+    }
+
+    fun applySubtitleSelection(
+        option: SubtitleOption?,
+        disabled: Boolean,
+    ) {
+        val builder = exoPlayer.trackSelectionParameters.buildUpon()
+        builder.clearOverridesOfType(C.TRACK_TYPE_TEXT)
+        builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, disabled)
+        if (option != null) {
+            builder.addOverride(TrackSelectionOverride(option.group.mediaTrackGroup, option.index))
+        }
+        exoPlayer.trackSelectionParameters = builder.build()
+    }
+
+    fun applyAspectMode(mode: AspectMode) {
+        playerViewRef?.resizeMode = mode.resizeMode
+    }
+
+    fun applySubtitleSize(size: SubtitleSize) {
+        val subtitleView = playerViewRef?.subtitleView ?: return
+        if (size == SubtitleSize.NORMAL) {
+            subtitleView.setUserDefaultTextSize()
+        } else {
+            subtitleView.setFractionalTextSize(size.fractional)
+        }
+    }
 
     DisposableEffect(exoPlayer) {
         val listener =
@@ -307,6 +393,16 @@ private fun PlayerBox(
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+
+                override fun onTracksChanged(tracks: Tracks) {
+                    tracksVersion++
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED && vm.settingsState.value.autoplayNextEpisode) {
+                        nextEpisode?.let { (season, episode) -> onPlayNext(season, episode) }
                     }
                 }
             }
@@ -356,6 +452,7 @@ private fun PlayerBox(
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
+                        playerViewRef = this
                         layoutParams =
                             ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -420,7 +517,7 @@ private fun PlayerBox(
                         overflow = TextOverflow.Ellipsis,
                     )
                     FilledTonalButton(
-                        onClick = { showServers = true },
+                        onClick = { showSettings = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Filled.Settings, contentDescription = null)
@@ -452,7 +549,7 @@ private fun PlayerBox(
 
             if (fullscreen.value) {
                 IconButton(
-                    onClick = { showServers = true },
+                    onClick = { showSettings = true },
                     modifier =
                         Modifier
                             .align(Alignment.BottomEnd)
@@ -465,27 +562,32 @@ private fun PlayerBox(
             }
         }
 
-        if (showServers) {
-            AlertDialog(
-                onDismissRequest = { showServers = false },
-                title = { Text(stringResource(R.string.server_dialog_title)) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
+        if (showSettings) {
+            val subtitleOptions =
+                remember(exoPlayer, tracksVersion) { buildSubtitleOptions(exoPlayer.currentTracks) }
+            val autoSubtitleKey = subtitleOptions.firstOrNull { it.isSelected }?.key
+            ModalBottomSheet(onDismissRequest = { showSettings = false }) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    Text(stringResource(R.string.playback_settings), style = MaterialTheme.typography.titleMedium)
+
+                    SettingsSection(title = stringResource(R.string.server_dialog_title)) {
                         ready.data.sources.forEachIndexed { index, candidate ->
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        vm.selectSource(index)
-                                        showServers = false
-                                    }.padding(vertical = 10.dp),
+                                    .clickable { vm.selectSource(index) }
+                                    .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                RadioButton(selected = index == ready.sourceIndex, onClick = {
-                                    vm.selectSource(index)
-                                    showServers = false
-                                })
+                                RadioButton(selected = index == ready.sourceIndex, onClick = { vm.selectSource(index) })
                                 Column {
                                     Text(candidate.label, style = MaterialTheme.typography.bodyLarge)
                                     candidate.quality?.let {
@@ -502,14 +604,11 @@ private fun PlayerBox(
                             Text(
                                 stringResource(R.string.server_other_providers),
                                 style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                             )
                             ready.data.alternates.forEach { provider ->
                                 TextButton(
-                                    onClick = {
-                                        vm.selectProvider(provider, exoPlayer.currentPosition)
-                                        showServers = false
-                                    },
+                                    onClick = { vm.selectProvider(provider, exoPlayer.currentPosition) },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(provider.replace('_', ' ').uppercase())
@@ -517,12 +616,251 @@ private fun PlayerBox(
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showServers = false }) { Text(stringResource(R.string.common_close)) }
-                },
-            )
+
+                    SettingsSection(title = stringResource(R.string.setting_quality)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(QualityPreset.entries) { preset ->
+                                FilterChip(
+                                    selected = qualityPreset == preset,
+                                    onClick = {
+                                        qualityPreset = preset
+                                        applyQuality(preset)
+                                    },
+                                    label = { Text(preset.literalLabel ?: stringResource(R.string.quality_auto)) },
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsSection(title = stringResource(R.string.setting_speed)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(SPEED_OPTIONS) { (speed, label) ->
+                                FilterChip(
+                                    selected = playbackSpeed == speed,
+                                    onClick = {
+                                        playbackSpeed = speed
+                                        exoPlayer.setPlaybackSpeed(speed)
+                                    },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsSection(title = stringResource(R.string.setting_subtitles)) {
+                        SubtitleOptionRow(
+                            label = stringResource(R.string.subtitle_auto),
+                            selected = selectedSubtitleKey == null,
+                            onClick = {
+                                selectedSubtitleKey = null
+                                applySubtitleSelection(null, false)
+                            },
+                        )
+                        SubtitleOptionRow(
+                            label = stringResource(R.string.subtitle_off),
+                            selected = selectedSubtitleKey == "off",
+                            onClick = {
+                                selectedSubtitleKey = "off"
+                                applySubtitleSelection(null, true)
+                            },
+                        )
+                        subtitleOptions.forEach { option ->
+                            SubtitleOptionRow(
+                                label = option.label,
+                                selected = (selectedSubtitleKey ?: autoSubtitleKey) == option.key,
+                                onClick = {
+                                    selectedSubtitleKey = option.key
+                                    applySubtitleSelection(option, false)
+                                },
+                            )
+                        }
+                    }
+
+                    SettingsSection(title = stringResource(R.string.setting_subtitle_size)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(SubtitleSize.entries) { size ->
+                                FilterChip(
+                                    selected = subtitleSize == size,
+                                    onClick = {
+                                        subtitleSize = size
+                                        applySubtitleSize(size)
+                                    },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                when (size) {
+                                                    SubtitleSize.SMALL -> R.string.subtitle_size_small
+                                                    SubtitleSize.NORMAL -> R.string.subtitle_size_normal
+                                                    SubtitleSize.LARGE -> R.string.subtitle_size_large
+                                                },
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsSection(title = stringResource(R.string.setting_aspect_ratio)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(AspectMode.entries) { mode ->
+                                FilterChip(
+                                    selected = aspectMode == mode,
+                                    onClick = {
+                                        aspectMode = mode
+                                        applyAspectMode(mode)
+                                    },
+                                    label = { Text(stringResource(mode.labelRes)) },
+                                )
+                            }
+                        }
+                    }
+
+                    if (nextEpisode != null) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.setting_autoplay_next),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = playerSettings.autoplayNextEpisode,
+                                onCheckedChange = { vm.setAutoplayNext(it) },
+                            )
+                        }
+                    }
+                }
+            }
         }
+    }
+}
+
+private enum class QualityPreset(
+    val literalLabel: String?,
+    val maxWidth: Int,
+    val maxHeight: Int,
+) {
+    AUTO(null, 0, 0),
+    P1080("1080p", 1920, 1080),
+    P720("720p", 1280, 720),
+    P480("480p", 854, 480),
+    P360("360p", 640, 360),
+}
+
+private enum class SubtitleSize(
+    val fractional: Float,
+) {
+    SMALL(0.04f),
+    NORMAL(0.053f),
+    LARGE(0.07f),
+}
+
+private enum class AspectMode(
+    @StringRes val labelRes: Int,
+    val resizeMode: Int,
+) {
+    AUTO(R.string.aspect_auto, AspectRatioFrameLayout.RESIZE_MODE_FIT),
+    FILL(R.string.aspect_fill, AspectRatioFrameLayout.RESIZE_MODE_FILL),
+    FIT_WIDTH(R.string.aspect_fit_width, AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH),
+    FIT_HEIGHT(R.string.aspect_fit_height, AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT),
+}
+
+private val SPEED_OPTIONS: List<Pair<Float, String>> =
+    listOf(
+        0.5f to "0.5×",
+        0.75f to "0.75×",
+        1f to "1×",
+        1.25f to "1.25×",
+        1.5f to "1.5×",
+        2f to "2×",
+    )
+
+private data class SubtitleOption(
+    val key: String,
+    val label: String,
+    val group: Tracks.Group,
+    val index: Int,
+    val isSelected: Boolean,
+)
+
+private fun buildSubtitleOptions(tracks: Tracks): List<SubtitleOption> {
+    val options = mutableListOf<SubtitleOption>()
+    tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.forEach { group ->
+        for (index in 0 until group.length) {
+            val format = group.getTrackFormat(index)
+            val label = format.label ?: format.language ?: "Track ${index + 1}"
+            options +=
+                SubtitleOption(
+                    key = "${group.mediaTrackGroup.hashCode()}:$index",
+                    label = label,
+                    group = group,
+                    index = index,
+                    isSelected = group.isTrackSelected(index),
+                )
+        }
+    }
+    return options
+}
+
+private fun parseSeasonsSpec(spec: String): List<Pair<Int, Int>> =
+    spec.split(',').mapNotNull { part ->
+        val pieces = part.split(':')
+        if (pieces.size != 2) return@mapNotNull null
+        val season = pieces[0].toIntOrNull() ?: return@mapNotNull null
+        val count = pieces[1].toIntOrNull() ?: return@mapNotNull null
+        season to count
+    }
+
+private fun computeNextEpisode(args: PlayerArgs): Pair<Int, Int>? {
+    if (args.type == "anime") {
+        return if (args.animeTotalEpisodes > 0 && args.episode in 1 until args.animeTotalEpisodes) {
+            0 to args.episode + 1
+        } else {
+            null
+        }
+    }
+    if (args.type != "tv" || args.tvSeasonsSpec.isBlank()) return null
+    val seasons = parseSeasonsSpec(args.tvSeasonsSpec)
+    val index = seasons.indexOfFirst { it.first == args.season }
+    if (index < 0) return null
+    val (seasonNumber, episodeCount) = seasons[index]
+    return if (args.episode < episodeCount) {
+        seasonNumber to args.episode + 1
+    } else {
+        seasons.getOrNull(index + 1)?.let { it.first to 1 }
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        content()
+    }
+}
+
+@Composable
+private fun SubtitleOptionRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
