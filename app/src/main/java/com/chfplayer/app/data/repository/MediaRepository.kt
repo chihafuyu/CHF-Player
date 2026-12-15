@@ -72,6 +72,7 @@ data class SourceUi(
     val url: String,
     val label: String,
     val quality: String?,
+    val type: String?,
     val headers: Map<String, String>,
 )
 
@@ -405,6 +406,7 @@ private fun StreamDto.toStreamData(): StreamData {
                 url = url,
                 label = s.server ?: provider ?: "Server",
                 quality = s.quality,
+                type = s.type,
                 headers = s.headers?.takeIf { it.isNotEmpty() } ?: topHeaders,
             )
         }

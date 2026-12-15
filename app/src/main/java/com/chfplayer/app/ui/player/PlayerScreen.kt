@@ -85,6 +85,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.chfplayer.app.PipState
@@ -376,9 +377,20 @@ private fun PlayerBox(
     val playerSettings by vm.settingsState.collectAsState()
     val scope = rememberCoroutineScope()
 
+    var alternateTypeTried by remember(source.url) { mutableStateOf(false) }
+    val baseUseHls =
+        source.type.equals("hls", ignoreCase = true) || source.url.contains(".m3u8", ignoreCase = true)
+    val useHls = if (alternateTypeTried) !baseUseHls else baseUseHls
     val exoPlayer =
-        remember(source, ready.preferredSubtitleLanguage) {
-            buildPlayer(context, source, ready.data.subtitles, ready.startPositionMs, ready.preferredSubtitleLanguage)
+        remember(source, ready.preferredSubtitleLanguage, useHls) {
+            buildPlayer(
+                context,
+                source,
+                ready.data.subtitles,
+                ready.startPositionMs,
+                ready.preferredSubtitleLanguage,
+                useHls,
+            )
         }
 
     fun applyQuality(preset: QualityPreset) {
@@ -436,7 +448,13 @@ private fun PlayerBox(
         val listener =
             object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    vm.onPlaybackError()
+                    if (!alternateTypeTried && hasUnrecognizedFormatCause(error)) {
+                        // Same URL, wrong source type guess: retry once flipped.
+                        alternateTypeTried = true
+                        Log.w("CHFPlayer", "Unrecognized format, retrying same source with alternate type", error)
+                    } else {
+                        vm.onPlaybackError()
+                    }
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -450,6 +468,7 @@ private fun PlayerBox(
                 }
 
                 override fun onTracksChanged(tracks: Tracks) {
+                    Log.d("CHFPlayer", "tracks changed: ${tracks.groups.map { "${it.type}:${it.length}" }}")
                     tracksVersion++
                 }
 
@@ -474,6 +493,15 @@ private fun PlayerBox(
             val duration = exoPlayer.duration
             if (duration > 0) vm.saveProgress(exoPlayer.currentPosition, duration)
         }
+    }
+
+    LaunchedEffect(exoPlayer) {
+        // Reapply session playback settings on freshly created players
+        // (e.g. after switching server/provider).
+        exoPlayer.setPlaybackSpeed(playbackSpeed)
+        applyQuality(qualityPreset)
+        applyAspectMode(aspectMode)
+        applySubtitleSize(subtitleSize)
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -863,6 +891,13 @@ private fun friendlyLanguageLabel(code: String): String {
     return if (display.isBlank()) code.uppercase() else "$display (${code.uppercase()})"
 }
 
+private fun canonicalLangCode(raw: String?): String {
+    val normalized = normalizeLangCode(raw)
+    if (normalized == "und") return normalized
+    val language = Locale.forLanguageTag(normalized.replace('_', '-')).language
+    return language.takeIf { it.isNotBlank() } ?: normalized
+}
+
 private fun buildSubtitleOptions(
     tracks: Tracks,
     subtitles: List<SubtitleUi>,
@@ -872,7 +907,7 @@ private fun buildSubtitleOptions(
     tracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.forEach { group ->
         for (index in 0 until group.length) {
             val format = group.getTrackFormat(index)
-            val code = normalizeLangCode(format.language ?: format.label)
+            val code = canonicalLangCode(format.language ?: format.label)
             fromPlayer +=
                 SubtitleOption(
                     key = "${group.mediaTrackGroup.hashCode()}:$index",
@@ -884,24 +919,35 @@ private fun buildSubtitleOptions(
                 )
         }
     }
-    val playerCodes = fromPlayer.map { it.code }.toSet()
+    // Providers often ship several files per language (dut/nld/nl, cs/cze...):
+    // keep exactly one option per canonical language, preferring the selected track.
+    val dedupedPlayer =
+        fromPlayer.groupBy { it.code }.values.map { group -> group.firstOrNull { it.isSelected } ?: group.first() }
+    val playerCodes = dedupedPlayer.map { it.code }.toSet()
     val fromData =
         subtitles
-            .filter { it.code !in playerCodes }
+            .groupBy { canonicalLangCode(it.code) }
+            .values
+            .map { it.first() }
+            .filter { canonicalLangCode(it.code) !in playerCodes }
             .map { sub ->
+                val code = canonicalLangCode(sub.code)
                 SubtitleOption(
-                    key = "data:${sub.code}:${sub.url.hashCode()}",
-                    label = friendlyLanguageLabel(sub.code),
-                    code = sub.code,
+                    key = "data:$code:${sub.url.hashCode()}",
+                    label = friendlyLanguageLabel(code),
+                    code = code,
                     group = null,
                     index = -1,
                     isSelected = false,
                 )
             }
-    val preferred = preferredCode?.let { normalizeLangCode(it) }
-    return (fromPlayer + fromData).sortedWith(
-        compareByDescending<SubtitleOption> { it.code == preferred }.thenBy { it.label.lowercase() },
-    )
+    val preferred = preferredCode?.let { canonicalLangCode(it) }
+    val merged =
+        (dedupedPlayer + fromData).sortedWith(
+            compareByDescending<SubtitleOption> { it.code == preferred }.thenBy { it.label.lowercase() },
+        )
+    Log.d("CHFPlayer", "subtitleOptions: player=${dedupedPlayer.size} data=${fromData.size} codes=${merged.take(6).map { it.code }}")
+    return merged
 }
 
 private fun parseSeasonsSpec(spec: String): List<Pair<Int, Int>> =
@@ -963,12 +1009,22 @@ private fun SubtitleOptionRow(
     }
 }
 
+private fun hasUnrecognizedFormatCause(error: Throwable): Boolean {
+    var current: Throwable? = error
+    while (current != null) {
+        if (current is UnrecognizedInputFormatException) return true
+        current = current.cause
+    }
+    return false
+}
+
 private fun buildPlayer(
     context: Context,
     source: SourceUi,
     subtitles: List<SubtitleUi>,
     startPositionMs: Long,
     preferredSubtitleLanguage: String?,
+    useHls: Boolean,
 ): ExoPlayer {
     val httpFactory =
         DefaultHttpDataSource
@@ -999,7 +1055,7 @@ private fun buildPlayer(
             .build()
 
     val mediaSource =
-        if (source.url.contains(".m3u8", ignoreCase = true)) {
+        if (useHls) {
             HlsMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
         } else {
             ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
