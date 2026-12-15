@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.util.Log
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -50,6 +51,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +96,7 @@ import com.chfplayer.app.data.repository.MediaRepository
 import com.chfplayer.app.data.repository.SourceUi
 import com.chfplayer.app.data.repository.StreamData
 import com.chfplayer.app.data.repository.SubtitleUi
+import com.chfplayer.app.data.repository.hasSubtitleLanguage
 import com.chfplayer.app.data.repository.normalizeLangCode
 import com.chfplayer.app.ui.components.ErrorState
 import com.chfplayer.app.ui.components.LoadingState
@@ -235,6 +238,42 @@ class PlayerViewModel(
         }
     }
 
+    /**
+     * Search alternate providers for one that actually carries subtitles in
+     * [code] (e.g. Indonesian only exists on some providers), then switch to
+     * it keeping the playback position. Returns false when none carries it.
+     */
+    suspend fun findProviderWithSubtitle(
+        code: String,
+        keepPositionMs: Long,
+    ): Boolean {
+        val data =
+            try {
+                repo.stream(
+                    id = args.id,
+                    type = args.type,
+                    season = args.season,
+                    episode = args.episode,
+                    preferredSubtitleLanguage = code,
+                    tryAlternatesForSubtitle = true,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("CHFPlayer", "Subtitle provider search failed for $code", e)
+                return false
+            }
+        if (data.sources.isEmpty() || !data.hasSubtitleLanguage(code)) return false
+        _state.value =
+            UiState.Ready(
+                data = data,
+                sourceIndex = 0,
+                startPositionMs = keepPositionMs,
+                preferredSubtitleLanguage = code,
+            )
+        return true
+    }
+
     fun onPlaybackError() {
         _state.update { current ->
             when {
@@ -335,6 +374,7 @@ private fun PlayerBox(
     var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
     val nextEpisode: Pair<Int, Int>? = remember(args) { computeNextEpisode(args) }
     val playerSettings by vm.settingsState.collectAsState()
+    val scope = rememberCoroutineScope()
 
     val exoPlayer =
         remember(source, ready.preferredSubtitleLanguage) {
@@ -364,11 +404,14 @@ private fun PlayerBox(
         val builder = exoPlayer.trackSelectionParameters.buildUpon()
         builder.clearOverridesOfType(C.TRACK_TYPE_TEXT)
         builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, disabled)
+        Log.d("CHFPlayer", "applySubtitleSelection: code=${option?.code} group=${option?.group != null} disabled=$disabled")
         val group = option?.group
         when {
             disabled -> Unit
-            group != null ->
+            group != null -> {
+                builder.setPreferredTextLanguage(option.code)
                 builder.addOverride(TrackSelectionOverride(group.mediaTrackGroup, option.index))
+            }
             option != null -> builder.setPreferredTextLanguage(option.code)
             ready.preferredSubtitleLanguage != null ->
                 builder.setPreferredTextLanguage(ready.preferredSubtitleLanguage)
@@ -615,7 +658,20 @@ private fun PlayerBox(
                                 selected = (selectedSubtitleKey ?: autoSubtitleKey) == option.key,
                                 onClick = {
                                     selectedSubtitleKey = option.key
-                                    applySubtitleSelection(option, false)
+                                    if (option.group == null) {
+                                        // Option came from the stream's subtitle list, not from
+                                        // a player track: find a provider carrying this language.
+                                        scope.launch {
+                                            val found = vm.findProviderWithSubtitle(option.code, exoPlayer.currentPosition)
+                                            if (found) {
+                                                applySubtitleSelection(option, false)
+                                            } else {
+                                                selectedSubtitleKey = null
+                                            }
+                                        }
+                                    } else {
+                                        applySubtitleSelection(option, false)
+                                    }
                                 },
                             )
                         }
@@ -972,10 +1028,12 @@ private fun buildPlayer(
 }
 
 private fun mimeTypeFor(url: String): String {
-    val clean = url.substringBefore('?').lowercase()
+    // Subtitle URLs may be proxied (token query params after the real path),
+    // so match the format marker anywhere in the URL instead of endsWith.
+    val lower = url.lowercase()
     return when {
-        clean.endsWith(".vtt") -> "text/vtt"
-        clean.endsWith(".ass") || clean.endsWith(".ssa") -> "text/x-ssa"
+        ".vtt" in lower -> "text/vtt"
+        ".ass" in lower || ".ssa" in lower -> "text/x-ssa"
         else -> "application/x-subrip"
     }
 }

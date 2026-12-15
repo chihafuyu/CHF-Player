@@ -1,5 +1,6 @@
 package com.chfplayer.app.data.repository
 
+import android.util.Log
 import com.chfplayer.app.data.remote.AnimeDetailsDto
 import com.chfplayer.app.data.remote.DetailsDto
 import com.chfplayer.app.data.remote.FramexClient
@@ -216,7 +217,10 @@ class MediaRepository(
                 try {
                     val candidate = fetch(alt)
                     if (candidate.sources.isEmpty()) continue
-                    if (candidate.hasSubtitleLanguage(pref)) return candidate
+                    if (candidate.hasSubtitleLanguage(pref)) {
+                        Log.i("CHFPlayer", "Subtitle '$pref' found on provider ${candidate.provider}")
+                        return candidate
+                    }
                     if (fallback == null ||
                         (fallback.subtitles.isEmpty() && candidate.subtitles.isNotEmpty())
                     ) {
